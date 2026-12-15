@@ -162,7 +162,8 @@ def _label_for(letter: str, start: int):
     """The label closest before the number, in the same sentence and within WINDOW chars."""
     lo = max(0, start - WINDOW)
     chunk = letter[lo:start]
-    cut = max(chunk.rfind(". "), chunk.rfind("\n"), chunk.rfind(";"))
+    # a label only covers its own clause: stop at sentence ends, line breaks, ";" and ", "
+    cut = max(chunk.rfind(". "), chunk.rfind("\n"), chunk.rfind(";"), chunk.rfind(", "))
     if cut >= 0:
         chunk = chunk[cut + 1:]
     best = None

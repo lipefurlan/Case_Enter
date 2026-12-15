@@ -55,6 +55,14 @@ def test_order_amount_next_to_cdi_product_passes():
     assert "R$ 21.000,00" in verify_letter_numbers(letter.replace("20.000", "21.000"), FACTS, orders)
 
 
+def test_label_does_not_cross_a_comma():
+    # "patrimônio" belongs to the 19,3%, not to the cash that failed to earn
+    total = FACTS["totals"]["patrimony_brl"]
+    letter = f"O caixa representa parte do seu patrimônio, e essa quantia deixou de render R$ 746,73 em comparação ao CDI."
+    facts = dict(FACTS); facts["market"] = dict(FACTS["market"], cash_missed_cdi_brl=746.73)
+    assert verify_letter_numbers(letter, facts, []) == []
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
