@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XP — Cartas mensais</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="/static/xp_logo.png" alt="XP" width="24" height="24" />
+        XP Advisor Desk
+      </div>
+      <nav class="tabs" aria-label="Views">
+        <a href="/" aria-current="page">Cartas mensais</a>
+        <a href="/docs" target="_blank" rel="noopener">API</a>
+      </nav>
+      <div class="right">
+        <span class="online" id="api-state"><i></i>Conectando…</span>
+        <label class="toggle"><input type="checkbox" id="hide-process" checked /> Esconder processo</label>
+        <span class="mono">gpt-4o-mini</span>
+        <span class="num" id="clock"></span>
+      </div>
+    </header>
+
+    <div class="notice" id="notice" hidden></div>
+
+    <dialog id="new-client" aria-labelledby="h-new">
+      <form id="new-form" method="dialog">
+        <div class="dlg-head">
+          <h2 id="h-new">Novo cliente</h2>
+          <p class="label">Cria a pasta <span class="mono">clients/&lt;id&gt;/</span> com <span class="mono">metadata.json</span> e os 5 arquivos em <span class="mono">data/</span>.</p>
+        </div>
+        <label>Nome <input name="name" required placeholder="Maria Souza" /></label>
+        <label>E-mail <input name="email" type="email" placeholder="maria@email.com" /></label>
+        <label>Assessor <input name="advisor_name" required placeholder="Antonio Bicudo" /></label>
+        <div class="drop" id="drop" tabindex="0">
+          <p><b>Arraste os arquivos aqui</b> ou clique para escolher</p>
+          <ul id="drop-list"></ul>
+          <input type="file" id="drop-input" multiple accept=".txt,.csv" hidden />
+        </div>
+        <p class="dlg-err" id="new-err" hidden></p>
+        <div class="dlg-foot">
+          <button type="button" id="new-cancel">Cancelar</button>
+          <button type="submit" class="primary" id="new-save">Criar cliente</button>
+        </div>
+      </form>
+    </dialog>
+
+    <main class="sheet">
+      <!-- Clients -->
+      <section class="cell clients" aria-labelledby="h-clients">
+        <div class="cell-head">
+          <h2 id="h-clients">Clientes</h2>
+          <p class="label"><span id="sel-count">0</span> de <span id="all-count">0</span> selecionados</p>
+        </div>
+        <div class="filters">
+          <button type="button" id="btn-all">Selecionar todos</button>
+          <button type="button" id="btn-new">+ Novo cliente</button>
+          <input type="search" id="search" placeholder="Buscar cliente" aria-label="Buscar cliente" />
+        </div>
+        <div class="client-list" id="client-list">
+          <p class="empty-state">Carregando clientes…</p>
+        </div>
+        <div class="cell-foot">
+          <button id="btn-generate" class="primary" disabled>Gerar cartas</button>
+        </div>
+      </section>
+
+      <!-- Letter preview -->
+      <section class="cell letter" aria-labelledby="h-letter">
+        <div class="cell-head">
+          <h2 id="h-letter">Carta</h2>
+          <p class="label" id="letter-meta">Selecione clientes e gere as cartas para ver o texto aqui.</p>
+        </div>
+        <div class="steps" id="steps" aria-label="Etapas">
+          <div data-step="0">Fatos e cercas · Python</div>
+          <div data-step="1">Recomendação · LLM</div>
+          <div data-step="2">Verificador</div>
+          <div data-step="3">Carta · LLM</div>
+          <div data-step="4">PDF</div>
+        </div>
+        <div class="flowmap" id="flowmap"></div>
+        <div class="plan" id="plan" hidden></div>
+        <article class="letter-body" id="letter-body">
+          <p class="waiting">Nenhuma carta gerada ainda. Escolha um ou mais clientes à esquerda.</p>
+        </article>
+      </section>
+
+      <!-- Run log -->
+      <aside class="cell runs" aria-labelledby="h-runs">
+        <div class="cell-head">
+          <h2 id="h-runs">Execuções</h2>
+          <p class="label">Nesta sessão</p>
+        </div>
+        <div class="kpis">
+          <div><span class="label">Cartas</span><b class="num" id="k-ok">0</b></div>
+          <div><span class="label">Falhas</span><b class="num" id="k-bad">0</b></div>
+          <div><span class="label">Última</span><b class="num" id="k-time">—</b></div>
+        </div>
+        <ol class="run-list" id="run-list">
+          <li class="empty-state">Nada por aqui ainda.</li>
+        </ol>
+      </aside>
+    </main>
+
+    <p class="note">As cartas são escritas pela LLM a partir dos dados da carteira, do perfil de risco e da análise macro de cada cliente. Sempre revise antes de enviar.</p>
+  </div>
+
+  <script src="/static/app.js?v=13"></script>
+</body>
+</html>

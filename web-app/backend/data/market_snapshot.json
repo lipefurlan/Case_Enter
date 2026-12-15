@@ -1,0 +1,35 @@
+{
+  "base_date": "2025-05-07",
+  "period": {"start": "2025-04-07", "end": "2025-05-07", "label_pt": "07/04 a 07/05/2025"},
+  "letter_month_pt": "maio de 2025",
+  "cdi_period_pct": 1.00,
+  "cdi_period_business_days": 19,
+  "ipca_april_pct": 0.43,
+  "selic_on_base_date_pct": 14.25,
+  "selic_decided_on_base_date_pct": 14.75,
+  "usd_brl_ptax_base_date": 5.7375,
+  "macro_report_date": "2025-02-06",
+  "sources": {
+    "cdi": "BCB SGS 12, daily CDI compounded over 07/04 to 06/05/2025 (19 business days)",
+    "ipca": "BCB SGS 433, April 2025",
+    "selic": "BCB SGS 432: 14.25% until 07/05/2025; Copom raised to 14.75% on 07/05, effective 08/05",
+    "ptax": "BCB Olinda PTAX, sell rate on 07/05/2025",
+    "fetched_on": "2026-12-14"
+  },
+  "moderate_targets_pct": {
+    "renda_fixa": [40, 50],
+    "multimercado": [15, 25],
+    "acoes": [15, 20],
+    "caixa": [0, 5]
+  },
+  "rules": {
+    "max_single_stock_pct": 5,
+    "max_single_position_pct": 20,
+    "stale_quote_days": 60,
+    "ticker_changes": {"ARZZ3": "AZZA3 (Arezzo&Co se fundiu com o Grupo Soma em 2024)"}
+  },
+  "fixed_income_products": [
+    {"name": "Tesouro Selic", "asset_class": "renda_fixa", "note": "government bond, post-fixed (Selic), daily liquidity"},
+    {"name": "CDB pós-fixado de banco grande (100% do CDI)", "asset_class": "renda_fixa", "note": "bank rated BB+ or better, as the risk profile requires"}
+  ]
+}

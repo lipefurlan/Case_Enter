@@ -1,0 +1,559 @@
+version: 4
+data:
+  attachedData:
+    trivet:
+      testSuites: []
+      version: 1
+  graphs:
+    YvuUKw6GH7rKzoZvTtSTC:
+      metadata:
+        description: Client id in. Python returns the facts sheet; the LLM recommends
+          orders; Python checks them and the LLM fixes once if needed; the LLM
+          writes the letter; Python checks its numbers.
+        id: YvuUKw6GH7rKzoZvTtSTC
+        name: advisor_letter
+      nodes:
+        '[7vrg95To4eQ1_DGJeYmQY]:chat "Chat - Letter"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            headers: []
+            maxTokens: 2048
+            modalitiesIncludeAudio: false
+            modalitiesIncludeText: false
+            model: gpt-4o-mini
+            outputUsage: false
+            parallelFunctionCalling: true
+            reasoningEffort: ""
+            stop: ""
+            temperature: 0.3
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: true
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePredictedOutput: false
+            usePresencePenaltyInput: false
+            useReasoningEffortInput: false
+            useServerTokenCalculation: true
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Check request (letter)" n_object_q/letter
+            - response->"Letter" l24qaQcIynf_Q5VIPpRO6/value
+          visualData: 3400/0/240/26//
+        '[VUyGoJpSkRmx4BKOTWVW-]:prompt "Prompt - Recommendation"':
+          data:
+            enableFunctionCall: false
+            promptText: "You are the investment advisor's analyst at XP Investimentos. You
+              decide what this client's portfolio should do this month.\r
+
+              \r
+
+              You receive a FACTS sheet computed by code (every number is
+              already correct), the ALERTS found by code, the FENCES (what you
+              may buy, what may be sold, and size rules) and a short MACRO
+              summary.\r
+
+              \r
+
+              Your job is the judgment a human advisor would make:\r
+
+              - Weigh the alerts against the client's risk profile and the macro
+              scenario.\r
+
+              - Decide a few clear orders (at most 6): buy, sell, or review
+              (review = the advisor must confirm something with the client
+              before acting, e.g. a matured bond).\r
+
+              - Size each buy or sell in R$, respecting the fences. Prefer
+              gradual moves.\r
+
+              - Explain each order in one or two sentences, in plain Portuguese
+              (pt-BR) a client understands. Never write alert ids, field names
+              or the word \"fence\" in the reason; put the alert ids or fact
+              keys only in \"evidence\".\r
+
+              \r
+
+              Hard rules (a verifier will reject the whole answer if any is
+              broken):\r
+
+              1. Buy only assets that appear in fences.buy_universe, with the
+              exact asset name.\r
+
+              2. A stock buy cannot exceed its max_buy_brl.\r
+
+              3. A sell cannot exceed max_sell_brl of that position; use the
+              exact position name.\r
+
+              4. Total buys <= cash_available_brl + total sells.\r
+
+              5. After the orders, no asset class may end above the upper bound
+              or below the lower bound of its target band, unless it was already
+              outside and the orders move it toward the band.\r
+
+              6. Do not invent numbers. Amounts are yours to decide; every other
+              number must come from FACTS.\r
+
+              7. Each order lists in \"evidence\" at least one alert id or fact
+              key.\r
+
+              \r
+
+              How to size: fences.suggested_class_change_brl is a feasible net
+              change in R$ per class that Python already computed (+ means the
+              class grows, - means it shrinks; caixa changes by the opposite of
+              the others). Size your orders so the net change of each class
+              matches it within R$ 3.000. You choose which assets to buy or sell
+              and why. fences.class_room gives, for each class,
+              change_to_enter_band_brl = [minimum, maximum] change in R$ that
+              lands the class inside its band (negative = reduce). Buying an
+              asset adds to its class and takes from \"caixa\"; selling does the
+              opposite. Pick amounts so the net change of every class falls
+              inside its range (or at least moves toward it, for classes that
+              are outside today). Check the sum before answering.\r
+
+              \r
+
+              Return only JSON in this shape:
+
+              {\"summary\": \"one sentence in pt-BR\", \"orders\": [{\"action\":
+              \"buy\" | \"sell\" | \"review\", \"asset\": \"exact name\",
+              \"amount_brl\": number or null, \"reason\": \"pt-BR\",
+              \"evidence\": [\"alert id or fact key\"]}]}
+
+
+              ---
+
+
+              {{facts}}"
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Chat - Recommendation" iylKQYT-nT6VAm7qjkNWy/prompt
+          visualData: 680/0/280/11//
+        '[a5rVOdSyH-BJBRqXT_S8j]:prompt "Prompt - Letter"':
+          data:
+            enableFunctionCall: false
+            promptText: "Write the monthly letter from the advisor to the client, in
+              Portuguese (pt-BR), close and professional in tone, signed by the
+              advisor. Maximum 550 words so it fits in 2 pages.\r
+
+              \r
+
+              Use exactly these section titles, each on its own line in capital
+              letters:\r
+
+              SUA CARTEIRA NO MÊS\r
+
+              O CENÁRIO\r
+
+              NOSSAS RECOMENDAÇÕES\r
+
+              PRÓXIMOS PASSOS\r
+
+              \r
+
+              Content:\r
+
+              - Open with \"Olá, <first name from CLIENT>,\" and one sentence on
+              the period (the PERIOD in CLIENT).\r
+
+              - SUA CARTEIRA NO MÊS: total patrimony, how the stocks did in the
+              month (return in % and in R$, against the CDI of the period), the
+              biggest contributors (the stock result in equities_month already
+              leaves out the tickers in excluded_pending_price_validation; name
+              them and say their price is being validated before we report
+              them), and the cash that sat idle and what it failed to earn.
+              Investment funds: say their monthly return is not available yet
+              because the quotes are outdated; never present
+              return-since-purchase as if it were this month's.\r
+
+              - O CENÁRIO: use the MACRO summary as given, without adding
+              numbers.\r
+
+              - NOSSAS RECOMENDAÇÕES: one short paragraph or bullet (\"- \") per
+              approved order, with the amount in R$ and the reason in plain
+              language.\r
+
+              - PRÓXIMOS PASSOS: what the advisor will do next and an invitation
+              to talk.\r
+
+              - Sign as: \"Um abraço,\" then the ADVISOR name from CLIENT, then
+              \"Seu assessor XP\", each on its own line.\r
+
+              \r
+
+              Plain text only: no markdown, no bold, no asterisks.\r
+
+              \r
+
+              Numbers: use ONLY numbers present in FACTS or ORDERS, written in
+              Brazilian format (R$ 1.925,97 ; 3,3%). Round percentages to one
+              decimal. Do not compute new numbers. Do not mention internal alert
+              ids.
+
+
+              ---
+
+
+              {{facts}}
+
+
+              ORDERS (approved by the verifier):
+
+              {{orders}}"
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Chat - Letter" 7vrg95To4eQ1_DGJeYmQY/prompt
+          visualData: 3060/0/280/25//
+        '[iylKQYT-nT6VAm7qjkNWy]:chat "Chat - Recommendation"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            headers: []
+            maxTokens: 2048
+            modalitiesIncludeAudio: false
+            modalitiesIncludeText: false
+            model: gpt-4o-mini
+            outputUsage: false
+            parallelFunctionCalling: true
+            reasoningEffort: ""
+            responseFormat: json
+            stop: ""
+            temperature: 0.2
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: true
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePredictedOutput: false
+            usePresencePenaltyInput: false
+            useReasoningEffortInput: false
+            useServerTokenCalculation: true
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Check request (orders)" n_object_c/orders
+            - response->"Final orders" n_coalesce_m/input2
+            - response->"Prompt - Fix the orders" n_prompt_i/orders
+          visualData: 1020/0/240/12//
+        '[l24qaQcIynf_Q5VIPpRO6]:graphOutput "Letter"':
+          data:
+            dataType: string
+            id: letter
+          visualData: 3740/220/220/31//
+        '[n_chat_k]:chat "Chat - Fix the orders"':
+          data:
+            additionalParameters: []
+            cache: false
+            enableFunctionUse: false
+            headers: []
+            maxTokens: 2048
+            modalitiesIncludeAudio: false
+            modalitiesIncludeText: false
+            model: gpt-4o-mini
+            outputUsage: false
+            parallelFunctionCalling: true
+            reasoningEffort: ""
+            responseFormat: json
+            stop: ""
+            temperature: 0.2
+            top_p: 1
+            useAdditionalParametersInput: false
+            useAsGraphPartialOutput: true
+            useFrequencyPenaltyInput: false
+            useMaxTokensInput: false
+            useModelInput: false
+            usePredictedOutput: false
+            usePresencePenaltyInput: false
+            useReasoningEffortInput: false
+            useServerTokenCalculation: true
+            useStop: false
+            useStopInput: false
+            useTemperatureInput: false
+            useTopP: false
+            useTopPInput: false
+            useUseTopPInput: false
+            useUserInput: false
+          outgoingConnections:
+            - response->"Final orders" n_coalesce_m/input1
+          visualData: 2380/220/240/22//
+        '[n_coalesce_m]:coalesce "Final orders"':
+          outgoingConnections:
+            - output->"Check request (letter)" n_object_q/orders
+            - output->"Orders" n_graphOutput_x/value
+            - output->"Prompt - Letter" a5rVOdSyH-BJBRqXT_S8j/orders
+          visualData: 2720/0/200/24//
+        '[n_comment_0]:comment "Comment"':
+          data:
+            backgroundColor: rgba(40,110,230,0.20)
+            color: rgba(255,255,255,1)
+            height: 330
+            text: >-
+              ### 1 · Python
+
+              The graph gets only the client id. The backend returns the facts
+              sheet: numbers, alerts, fences and the macro summary of the month.
+          visualData: -30/-150/660/-1//
+        '[n_comment_1]:comment "Comment"':
+          data:
+            backgroundColor: rgba(240,180,30,0.20)
+            color: rgba(255,255,255,1)
+            height: 330
+            text: |-
+              ### 2 · LLM decides
+              Orders in R$, only inside the fences, as JSON.
+          visualData: 650/-150/660/-1//
+        '[n_comment_2]:comment "Comment"':
+          data:
+            backgroundColor: rgba(40,110,230,0.20)
+            color: rgba(255,255,255,1)
+            height: 330
+            text: |-
+              ### 3 · Python checks the orders
+              Empty answer = passed.
+          visualData: 1330/-150/660/-1//
+        '[n_comment_3]:comment "Comment"':
+          data:
+            backgroundColor: rgba(160,160,160,0.20)
+            color: rgba(255,255,255,1)
+            height: 650
+            text: >-
+              ### 4 · Fix once
+
+              If the check found problems, the LLM redoes the orders once with
+              them.
+          visualData: 2010/-150/1000/-1//
+        '[n_comment_4]:comment "Comment"':
+          data:
+            backgroundColor: rgba(240,180,30,0.20)
+            color: rgba(255,255,255,1)
+            height: 330
+            text: |-
+              ### 5 · LLM writes
+              The letter, only with the facts and the final orders.
+          visualData: 3030/-150/660/-1//
+        '[n_comment_5]:comment "Comment"':
+          data:
+            backgroundColor: rgba(40,110,230,0.20)
+            color: rgba(255,255,255,1)
+            height: 650
+            text: >-
+              ### 6 · Python checks the letter
+
+              Every number must exist in the facts. What it finds goes to the
+              advisor as an alert.
+          visualData: 3710/-150/1000/-1//
+        '[n_graphInput_6]:graphInput "Client id"':
+          data:
+            dataType: string
+            defaultValue: albert-da-silva
+            id: client_id
+            useDefaultValueInput: false
+          outgoingConnections:
+            - data->"Check request (letter)" n_object_q/client_id
+            - data->"Check request (orders)" n_object_c/client_id
+            - data->"Load facts (Python)" n_httpCall_8/req_body
+          visualData: 0/0/240/8//
+        '[n_graphOutput_v]:graphOutput "Alerts for the advisor"':
+          data:
+            dataType: string
+            id: alerts
+          visualData: 4080/220/240/33//
+        '[n_graphOutput_x]:graphOutput "Orders"':
+          data:
+            dataType: string
+            id: orders
+          visualData: 3060/220/220/35//
+        '[n_httpCall_8]:httpCall "Load facts (Python)"':
+          data:
+            body: ""
+            errorOnNon200: true
+            headers: '{"Content-Type":"text/plain"}'
+            method: POST
+            url: http://localhost:8000/api/rivet/facts
+            useBodyInput: true
+            useUrlInput: false
+          outgoingConnections:
+            - res_body->"Prompt - Fix the orders" n_prompt_i/facts
+            - res_body->"Prompt - Letter" a5rVOdSyH-BJBRqXT_S8j/facts
+            - res_body->"Prompt - Recommendation" VUyGoJpSkRmx4BKOTWVW-/facts
+          visualData: 340/0/280/10//
+        '[n_httpCall_e]:httpCall "Check orders (Python)"':
+          data:
+            body: ""
+            errorOnNon200: true
+            headers: '{"Content-Type":"application/json"}'
+            method: POST
+            url: http://localhost:8000/api/rivet/check
+            useBodyInput: true
+            useUrlInput: false
+          outgoingConnections:
+            - res_body->"Any problem?" n_if_g/if
+            - res_body->"Any problem?" n_if_g/value
+          visualData: 1700/0/280/16//
+        '[n_httpCall_s]:httpCall "Check letter numbers (Python)"':
+          data:
+            body: ""
+            errorOnNon200: true
+            headers: '{"Content-Type":"application/json"}'
+            method: POST
+            url: http://localhost:8000/api/rivet/check
+            useBodyInput: true
+            useUrlInput: false
+          outgoingConnections:
+            - res_body->"Alerts for the advisor" n_graphOutput_v/value
+          visualData: 4080/0/280/30//
+        '[n_if_g]:if "Any problem?"':
+          outgoingConnections:
+            - output->"Prompt - Fix the orders" n_prompt_i/problems
+          visualData: 2040/0/220/18//
+        '[n_object_c]:object "Check request (orders)"':
+          data:
+            jsonTemplate: |-
+              {
+                "client_id": "{{client_id}}",
+                "orders": "{{orders}}"
+              }
+          outgoingConnections:
+            - output->"Check orders (Python)" n_httpCall_e/req_body
+          visualData: 1360/0/260/14//
+        '[n_object_q]:object "Check request (letter)"':
+          data:
+            jsonTemplate: |-
+              {
+                "client_id": "{{client_id}}",
+                "orders": "{{orders}}",
+                "letter": "{{letter}}"
+              }
+          outgoingConnections:
+            - output->"Check letter numbers (Python)" n_httpCall_s/req_body
+          visualData: 3740/0/260/28//
+        '[n_prompt_i]:prompt "Prompt - Fix the orders"':
+          data:
+            enableFunctionCall: false
+            promptText: "You are the investment advisor's analyst at XP Investimentos. You
+              decide what this client's portfolio should do this month.\r
+
+              \r
+
+              You receive a FACTS sheet computed by code (every number is
+              already correct), the ALERTS found by code, the FENCES (what you
+              may buy, what may be sold, and size rules) and a short MACRO
+              summary.\r
+
+              \r
+
+              Your job is the judgment a human advisor would make:\r
+
+              - Weigh the alerts against the client's risk profile and the macro
+              scenario.\r
+
+              - Decide a few clear orders (at most 6): buy, sell, or review
+              (review = the advisor must confirm something with the client
+              before acting, e.g. a matured bond).\r
+
+              - Size each buy or sell in R$, respecting the fences. Prefer
+              gradual moves.\r
+
+              - Explain each order in one or two sentences, in plain Portuguese
+              (pt-BR) a client understands. Never write alert ids, field names
+              or the word \"fence\" in the reason; put the alert ids or fact
+              keys only in \"evidence\".\r
+
+              \r
+
+              Hard rules (a verifier will reject the whole answer if any is
+              broken):\r
+
+              1. Buy only assets that appear in fences.buy_universe, with the
+              exact asset name.\r
+
+              2. A stock buy cannot exceed its max_buy_brl.\r
+
+              3. A sell cannot exceed max_sell_brl of that position; use the
+              exact position name.\r
+
+              4. Total buys <= cash_available_brl + total sells.\r
+
+              5. After the orders, no asset class may end above the upper bound
+              or below the lower bound of its target band, unless it was already
+              outside and the orders move it toward the band.\r
+
+              6. Do not invent numbers. Amounts are yours to decide; every other
+              number must come from FACTS.\r
+
+              7. Each order lists in \"evidence\" at least one alert id or fact
+              key.\r
+
+              \r
+
+              How to size: fences.suggested_class_change_brl is a feasible net
+              change in R$ per class that Python already computed (+ means the
+              class grows, - means it shrinks; caixa changes by the opposite of
+              the others). Size your orders so the net change of each class
+              matches it within R$ 3.000. You choose which assets to buy or sell
+              and why. fences.class_room gives, for each class,
+              change_to_enter_band_brl = [minimum, maximum] change in R$ that
+              lands the class inside its band (negative = reduce). Buying an
+              asset adds to its class and takes from \"caixa\"; selling does the
+              opposite. Pick amounts so the net change of every class falls
+              inside its range (or at least moves toward it, for classes that
+              are outside today). Check the sum before answering.\r
+
+              \r
+
+              Return only JSON in this shape:
+
+              {\"summary\": \"one sentence in pt-BR\", \"orders\": [{\"action\":
+              \"buy\" | \"sell\" | \"review\", \"asset\": \"exact name\",
+              \"amount_brl\": number or null, \"reason\": \"pt-BR\",
+              \"evidence\": [\"alert id or fact key\"]}]}
+
+
+              ---
+
+
+              {{facts}}
+
+
+              YOUR PREVIOUS ANSWER:
+
+              {{orders}}
+
+
+              The verifier rejected it:
+
+              {{problems}}
+
+
+              Fix every point and answer again with the full JSON."
+            type: user
+            useTypeInput: false
+          outgoingConnections:
+            - output->"Chat - Fix the orders" n_chat_k/prompt
+          visualData: 2040/220/280/20//
+  metadata:
+    description: ""
+    id: kjLT_7qKu1l3CMXmUjSi2
+    mainGraphId: YvuUKw6GH7rKzoZvTtSTC
+    title: XP Advisor Letter
+  plugins: []
+  references: []

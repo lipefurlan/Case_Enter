@@ -1,0 +1,6 @@
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+fpdf2==2.8.2
+python-multipart==0.0.9
+python-dotenv==1.0.1
+openai==1.82.0

@@ -1,0 +1,377 @@
+# Case_Enter
+
+Case de AI Deployment da Enter: cartas mensais de assessores XP com IA.
+
+---
+
+
+Monthly client letters for XP advisors. Python computes the facts and the limits of each portfolio, the LLM decides the recommendations inside those limits, a verifier checks every order and every number, and the LLM writes the letter from the approved orders (GPT-4o-mini).
+
+### How the recommendation works
+
+| Step | Who | What |
+|---|---|---|
+| 1. Facts and fences | Python (`engine/facts.py`) | Parses the statement (no hardcoded tickers), computes allocation vs. the Moderado targets, the month return of the stocks, idle cash vs. CDI, alerts (concentration, matured CDB, stale fund quotes, stocks without dividends, ticker changes, prices to validate) and the **fences**: what can be bought, up to how much, what can be sold, how much each class can move. |
+| 2. Macro summary | LLM (`prompts/macro.md`) | 3 sentences from the XP macro report. Numbers not found in the facts are rejected and removed. |
+| 3. Recommendation | LLM, JSON schema (`prompts/recommend.md`) | Up to 6 orders: buy / sell / review, amount in R$, reason, evidence (alert id or fact). |
+| 4. Verifier | Python (`engine/verify.py`) | Rejects buys outside the universe or above the cap, sells above the position, buys above cash + sells, classes ending outside their band, orders without evidence. On rejection the LLM gets the exact errors and tries again (up to 3 times); if it still fails, the letter goes out with a visible warning for the advisor. |
+| 5. Letter | LLM (`prompts/letter.md`) | PT-BR, 4 sections, ≤ 550 words, only numbers present in the facts or in the approved orders (checked again, 1 retry). |
+| 6. PDF | fpdf2 | Saved in `web-app/output`. |
+
+Market data for the base date (07/05/2025: CDI of the period, Selic, PTAX, IPCA) lives in `web-app/backend/data/market_snapshot.json`, with sources. Each letter costs about US$ 0.005–0.008 with gpt-4o-mini: ~15–25 s for the plan and ~10–15 s for the letter (measured 14/12/2026).
+
+If the LLM still misses the class bands after 3 tries, Python keeps the assets and reasons it chose and only resizes the amounts to land on `suggested_class_change_brl` (`engine/fit.py`); adjusted orders are marked "ajustado" on the review screen.
+
+API endpoints added: `GET /api/facts/{client_id}` (the facts sheet), `POST /api/plan` (steps 1–4, for the advisor to review), `POST /api/generate` (steps 5–6 from the approved orders) and `POST /api/verify` (checks a list of orders and, optionally, a letter). The Rivet graph can call them with HTTP Call nodes.
+
+Steps 1–4 run on **"Propor plano"**; steps 5–6 only after the advisor approves the orders (see [How to use](#how-to-use)).
+
+### What the AI receives
+
+The recommendation call (`pipeline.recommend`) gets one user message with three blocks, all built by `engine/facts.py`. The LLM never does arithmetic: every number is already in the sheet.
+
+1. **FACTS**: the facts sheet as JSON, without the fences and the data sources.
+   - `client` and `dates` (name, advisor, risk profile, period 07/04 to 07/05/2025).
+   - `totals`: patrimony, invested, cash and cash %.
+   - `allocation`: each class (renda fixa, multimercado, ações, caixa) with R$, %, target band, status (`below` / `inside` / `above`) and how far it is from the band.
+   - `equities_month`: month result of the stocks in R$ and %, weighted by the real quantities, vs. CDI, plus each stock's contribution.
+   - `stocks`, `funds`, `bonds`: every position, with value, % of total, return since purchase, dividend class, quote date, maturity.
+   - `market`: CDI of the period, Selic, IPCA, PTAX, and what the idle cash failed to earn at CDI.
+   - `alerts`: what the code found. Each alert has an id the LLM must cite as evidence:
+
+     | Alert id | When |
+     |---|---|
+     | `cash_high` | Cash above 5% of patrimony |
+     | `concentration:<asset>` | One position above 20% of patrimony |
+     | `matured:<bond>` | A bond past maturity still listed in the statement |
+     | `stale_fund_quotes` | Fund quotes older than 60 days (their month return is not cited) |
+     | `no_dividend:<ticker>` | Stock without regular dividends (Moderado asks for consolidated dividend payers) |
+     | `price_check:<ticker>` | Month move above 50%: price to validate (see below) |
+     | `ticker_change:<ticker>` | Ticker renamed (ARZZ3 → AZZA3) |
+
+2. **FENCES**: what the LLM is allowed to do.
+   - `buy_universe`: Tesouro Selic and CDB pós-fixado (no cap, limited only by cash) plus the stocks with regular dividends, each with `max_buy_brl` = 5% of patrimony minus what the client already holds of it.
+   - `sellable_positions`: every position, with `max_sell_brl` = its current value.
+   - `cash_available_brl`: buys cannot exceed cash plus the sells in the same plan.
+   - `class_room`: for each class, the R$ change (`[min, max]`, negative = reduce) that lands it inside its band.
+   - `rules`: the same limits in plain text.
+3. **MACRO**: the 3-sentence summary of the XP macro report.
+
+Trimmed example (Albert da Silva, from `GET /api/facts/albert-da-silva`):
+
+```json
+{
+  "totals": {"patrimony_brl": 386858.82, "cash_brl": 74672.62, "cash_pct": 19.3},
+  "allocation": [
+    {"class": "renda_fixa", "pct": 35.4, "target_pct": [40, 50], "status": "below", "brl_to_reach_low": 17780.61},
+    {"class": "caixa", "pct": 19.3, "target_pct": [0, 5], "status": "above", "brl_over_high": 55329.68}
+  ],
+  "equities_month": {"pnl_brl": -734.87, "return_pct": -1.34, "vs_cdi_pp": -2.34,
+                     "excluded_pending_price_validation": ["HAPV3"]},
+  "alerts": [
+    {"id": "cash_high", "brl_above_target": 55329.68, "missed_cdi_brl": 746.73},
+    {"id": "matured:CDB BANCO C6 CONSIGNADO S.A. - SET/2024", "brl": 40478.75},
+    {"id": "price_check:HAPV3", "text": "HAPV3 variou 76,4% no mês segundo o CSV de preços, ..."}
+  ],
+  "fences": {
+    "buy_universe": [
+      {"asset": "Tesouro Selic", "asset_class": "renda_fixa", "max_buy_brl": null},
+      {"asset": "VALE3", "asset_class": "acoes", "dividend_yield_pct": 6.97, "max_buy_brl": 19342.94}
+    ],
+    "sellable_positions": [{"asset": "MRFG3", "asset_class": "acoes", "max_sell_brl": 15432.89}],
+    "cash_available_brl": 74672.62,
+    "class_room": {
+      "renda_fixa": {"change_to_enter_band_brl": [17780.61, 56466.49]},
+      "caixa": {"change_to_enter_band_brl": [-74672.62, -55329.68]}
+    }
+  }
+}
+```
+
+The letter call gets the same FACTS and MACRO plus only the orders the advisor approved.
+
+### Allocation logic
+
+Targets for the Moderado profile (`data/market_snapshot.json`, share of total patrimony, cash included):
+
+| Class | Band |
+|---|---|
+| Renda fixa | 40–50% |
+| Multimercado | 15–25% |
+| Ações (stocks and equity funds) | 15–20% |
+| Caixa | up to 5% |
+
+Other limits: one stock at most 5% of patrimony, any single position at most 20%, fund quotes older than 60 days are stale.
+
+After the LLM answers, `verify.py` applies the orders to the current allocation (a buy moves R$ from caixa to the asset's class, a sell the other way) and checks that every class ends inside its band. A class that is already outside (Albert: caixa at 19.3%, ações at 20.3%) is accepted if the orders move it toward the band. On failure the error says by how many R$ the class misses the band, and the LLM tries again.
+
+> **These bands are a starting point chosen for the case, not official XP research.** They will be calibrated with advisor feedback.
+
+### Data validation
+
+The price CSV shows HAPV3 at +76% in the month, while the market moved about +30% in April 2025. So any month move above 50% becomes a `price_check:<ticker>` alert, and that stock is left out of the stocks' month result and out of the charts until the price is validated.
+
+---
+
+## Deliverables
+
+| File | Description |
+|---|---|
+| `docs/short-report.md` | Short report: risks, how the solution works, limitations and next steps |
+| `relatorio_albert-da-silva.pdf` | Sample letter for Albert da Silva (generated 14/12/2026) |
+| `relatorio_felipe-furlan.pdf` | Sample letter for Felipe Furlan (generated 14/12/2026) |
+
+> **Note on sample clients:** Albert and Felipe share the same portfolio structure and risk profile — Felipe was created to validate multi-client support. The difference is that Felipe's total assets and invested amounts are doubled, simulating a higher-volume client.
+
+---
+
+## Quick start (Docker, recommended)
+
+Only [Docker Desktop](https://www.docker.com/products/docker-desktop/) is needed: no Python or Node on your machine.
+
+```bash
+git clone <repository-url>
+cd Case_Enter
+cp web-app/backend/.env.example web-app/backend/.env   # then put your OPENAI_API_KEY in it
+docker compose up --build
+```
+
+Open **http://localhost:8000**, pick the clients, click **Propor plano**, review the orders and click **Aprovar e escrever carta**. The `.env` file stays on your machine and is never committed.
+
+To stop: `docker compose down`.
+
+---
+
+## Running without Docker
+
+### Prerequisites
+
+| Tool | Min version | Download |
+|---|---|---|
+| Python | 3.11+ | https://python.org/downloads |
+| Node.js | 18+ | https://nodejs.org |
+| Git | any | https://git-scm.com |
+
+> On Windows 11, you can install all three via **winget**:
+> ```bash
+> winget install Git.Git
+> winget install Python.Python.3.11
+> winget install OpenJS.NodeJS
+> ```
+
+You will also need an **OpenAI API key** (the project uses GPT-4o-mini to generate the letters).
+
+---
+
+### Installation
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd Case_Enter
+```
+
+### 2. Install Python dependencies
+
+```bash
+pip install -r web-app/backend/requirements.txt
+```
+
+### 3. Install Node.js dependencies (Rivet runner)
+
+```bash
+cd web-app/rivet-runner && npm install && cd ../..
+```
+
+### 4. Configure the OpenAI key
+
+```bash
+cp web-app/backend/.env.example web-app/backend/.env
+```
+
+Open `.env` and replace with your actual key:
+
+```
+OPENAI_API_KEY=sk-proj-your-key-here
+```
+
+> The `.env` file is never pushed to GitHub (listed in `.gitignore`). The `.env.example` serves as a template for anyone cloning the project.
+
+---
+
+### Running the project
+
+```bash
+cd web-app/backend
+python -m uvicorn main:app --reload --port 8000
+```
+
+Open your browser at: **http://localhost:8000**
+
+---
+
+## Demo online (Railway)
+
+O repo tem um `Dockerfile` que sobe o FastAPI e o runner do Rivet (Node) juntos. No Railway:
+
+1. **New Project → Deploy from GitHub repo →** `lipefurlan/Case_Enter`. O Railway acha o `Dockerfile` sozinho.
+2. Em **Variables**, crie:
+   - `OPENAI_API_KEY`: a chave (fica só como segredo no servidor, nunca no repo).
+   - `DEMO_PASSWORD`: senha pedida ao abrir a página (qualquer usuário, só a senha conta).
+   - `MAX_GENERATIONS_PER_DAY`: limite de cartas por dia, por exemplo `30`.
+3. Em **Settings → Networking**, clique em **Generate Domain** (ou ligue um domínio próprio).
+
+Sem `DEMO_PASSWORD` e `MAX_GENERATIONS_PER_DAY`, o app roda aberto e sem limite, como no uso local.
+
+---
+
+## How to use
+
+The flow has two steps: the advisor approves the plan before any letter is written.
+
+1. Open **http://localhost:8000**
+2. Select one or more clients using the checkboxes
+3. Click **"Propor plano"**: facts, LLM orders and verifier (~15 s per client)
+4. Review screen, per client:
+   - orders table (buy / sell / review, amount, reason) with the alert that triggered each order;
+   - a checkbox per order: uncheck to drop it;
+   - allocation chart, before and after the orders, with the target band;
+   - **"O que a IA recebeu"** (collapsible): the alerts and limits the LLM saw.
+5. Click **"Aprovar e escrever carta"**: the letter is written from the kept orders (dropped orders are re-checked by the verifier)
+6. Read the letter, then **"Baixar PDF"**
+
+The macro summary is generated once per month (cached in `web-app/output/macro_summary_cache.json`) and reused for every client.
+
+Via API: `POST /api/plan` with `{"client_ids": [...]}`, then `POST /api/generate` with the same `client_ids` and, optionally, `"approved": {"<client_id>": [0, 2]}` (indexes of the orders to keep; omit to keep all).
+
+### What the client receives
+
+Only the **PDF**, at most 2 pages, with two small charts: **"Onde sua carteira está e o alvo do seu perfil"** (allocation vs. Moderado bands) and **"Quem mexeu nas suas ações no mês"** (each stock's R$ contribution). An interactive client page is a next step, not part of this delivery.
+
+**Esconder processo** (top right) is on by default: the advisor sees only clients, plan, letter and runs. Turn it off to see the pipeline: each of the 4 inputs (Carteira, Perfil de risco, Análise macro, Dividendos e preços) shows the data actually loaded for the selected client, the steps light up as the run advances, and under the plan you see each verifier decision (rejected → retried → approved), tokens and cost. Useful for demos and debugging; not needed in daily use.
+
+---
+
+## API Documentation (Swagger)
+
+Access **http://localhost:8000/docs** to view and test all endpoints interactively.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/clients` | List all available clients |
+| `POST` | `/api/plan` | Propose the plan (facts, orders, verifier) for selected clients |
+| `POST` | `/api/generate` | Write letters and PDFs; optional `approved` per client |
+| `GET` | `/api/download/{filename}` | Download the generated PDF |
+
+---
+
+## Adding new clients
+
+**From the app:** click **+ Novo cliente**, type name, e-mail and advisor, and drag the 5 files into the box. Names don't need to match exactly: `extrato_maria.txt` is recognized as `portfolio.txt`, `dividendos.csv` as `dividend_data.csv`, and so on; the box shows which ones are still missing. The app creates `web-app/clients/<id>/metadata.json` and `data/` with the files, the same structure below (`POST /api/clients`). With Docker, the `clients` folder is mounted as a volume, so new clients stay on disk.
+
+**By hand:** create a folder under `web-app/clients/` with the client's name (no spaces) and add the following files:
+
+```
+web-app/clients/
+└── joao-ferreira/
+    ├── metadata.json              ← basic client info
+    └── data/
+        ├── portfolio.txt          ← portfolio statement (exported from XP)
+        ├── risk_profile.txt       ← risk profile
+        ├── macro_analysis.txt     ← monthly macro analysis
+        ├── dividend_data.csv      ← dividend yield data
+        └── profitability_calc.csv ← current and last month prices
+```
+
+**`metadata.json` format:**
+```json
+{
+  "name": "Joao Ferreira",
+  "email": "joao.ferreira@email.com",
+  "advisor_name": "Antonio Bicudo"
+}
+```
+
+The client will appear automatically in the interface on next load.
+
+---
+
+## Architecture
+
+```
+Case_Enter/
+├── XP Advisor Letter.rivet-project # AI graph (open in Rivet desktop)
+├── web-app/
+│   ├── backend/                    # Python API (FastAPI)
+│   │   ├── main.py                 # Entry point
+│   │   ├── engine/                 # facts, LLM calls, verifier, prompts
+│   │   │   ├── portfolio_parser.py # statement text -> positions
+│   │   │   ├── facts.py            # facts, alerts and fences
+│   │   │   ├── verify.py           # order and number checks
+│   │   │   ├── pipeline.py         # facts -> macro -> recommend -> verify -> letter
+│   │   │   └── prompts/            # recommend.md, macro.md, letter.md
+│   │   ├── data/market_snapshot.json  # CDI, Selic, PTAX, IPCA for the base date
+│   │   ├── routes/
+│   │   │   └── report_rest.py      # REST endpoints
+│   │   ├── bo/
+│   │   │   └── report_bo.py        # Business logic + PDF export
+│   │   ├── dao/
+│   │   │   └── client_dao.py       # Client data access
+│   │   └── vo/
+│   │       ├── client_vo.py        # Client model
+│   │       └── report_vo.py        # Report result model
+│   ├── rivet-runner/
+│   │   └── run_advisor_letter.js   # Runs the Rivet graph (Node.js)
+│   ├── public/                     # Frontend (HTML + CSS + JS)
+│   └── clients/                    # Client data folders
+│       ├── albert-da-silva/
+│       └── felipe-furlan/
+```
+
+### Report generation flow
+
+```
+Web Interface
+    └─▶ POST /api/generate
+            └─▶ ReportBO.generate_reports()
+                    ├─▶ ClientDAO.get_client_files()     # reads client files
+                    └─▶ engine.pipeline.run()
+                            ├─▶ facts.build_facts()      # Python: facts + fences
+                            ├─▶ LLM macro summary
+                            ├─▶ LLM recommendation (JSON) ◀─┐
+                            ├─▶ verify.verify_orders() ─────┘ retry with errors
+                            └─▶ LLM letter → verify numbers
+                    └─▶ fpdf2 → saves .pdf
+            └─▶ GET /api/download/{filename}
+```
+
+---
+
+## Viewing the AI graph
+
+> The Rivet graph runs the same flow as the web app: HTTP Call nodes fetch the facts (`/api/rivet/facts`) and check orders and letter (`/api/rivet/check`), Chat nodes write the recommendation and the letter with the prompts in `engine/prompts`. The web app runs this flow in Python (`engine/pipeline.py`).
+
+To open and edit the AI pipeline visually:
+
+1. Download **Rivet** at https://rivet.ironcladapp.com
+2. Open the file `XP Advisor Letter.rivet-project`
+3. Select the graph **`advisor_letter`** in the side panel
+
+To run it from the command line (backend running on port 8000): `node web-app/rivet-runner/run_advisor_letter.js albert-da-silva`
+
+---
+
+## Troubleshooting
+
+**`OPENAI_API_KEY` not found**
+> Make sure the variable is set in the same terminal session where you ran `uvicorn`.
+
+**Port 8000 already in use**
+> Change the port: `python -m uvicorn main:app --port 8001`
+
+**`node` not found**
+> Verify Node.js is installed and in PATH: `node --version`
+
+**Report returned empty**
+> In Rivet, check that the final Chat node (letter) has **"Use as graph partial output"** enabled in settings (⚙️).
