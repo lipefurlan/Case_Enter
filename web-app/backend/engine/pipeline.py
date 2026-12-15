@@ -52,7 +52,8 @@ def _macro_cache() -> dict:
 
 
 def summarize_macro(facts: dict, macro_text: str, log: list) -> str:
-    key = hashlib.sha256((facts["dates"]["base_date"] + macro_text).encode("utf-8")).hexdigest()[:16]
+    # the prompt is part of the key: a new prompt writes a new summary
+    key = hashlib.sha256((facts["dates"]["base_date"] + macro_text + llm.prompt("macro")).encode("utf-8")).hexdigest()[:16]
     cache = _macro_cache()
     if key in cache:
         log.append({"step": "macro", "attempt": "reused", "usage": {"input_tokens": 0, "output_tokens": 0},

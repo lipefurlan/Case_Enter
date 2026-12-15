@@ -178,8 +178,8 @@ class ReportBO:
             if not block:
                 continue
             head = block.split("\n", 1)[0].strip().upper()
-            # stocks chart closes "SUA CARTEIRA NO MÊS", allocation chart closes "NOSSAS RECOMENDAÇÕES"
-            if head.startswith("O CEN"):
+            # order: O CENÁRIO, SUA CARTEIRA NO MÊS (+ stocks chart), NOSSAS RECOMENDAÇÕES (+ allocation chart), PRÓXIMOS PASSOS
+            if head.startswith("NOSSAS"):
                 put("stocks")
             if head.startswith("PR") and "PASSOS" in head:
                 put("stocks"); put("alloc")
@@ -209,6 +209,8 @@ class ReportBO:
                     continue
                 is_title = len(safe_line) < 40 and safe_line == safe_line.upper() and safe_line.strip(" -").isalpha() is False and not any(ch.isdigit() for ch in safe_line)
                 if is_title:
+                    if pdf.get_y() + 20 > pdf.h - pdf.b_margin:   # never leave a title alone at the bottom
+                        pdf.add_page()
                     pdf.ln(1); pdf.set_font("Helvetica", "B", 11)
                 try:
                     pdf.multi_cell(0, 6, safe_line)
@@ -285,11 +287,17 @@ class ReportBO:
             sub += f" {', '.join(eq['excluded_pending_price_validation'])}: preço em validação, fica de fora."
         if not contrib:
             return
-        L, W = self._chart_title(pdf, "Quem mexeu nas suas ações no mês", sub, 22 + len(contrib) * 7.5)
+        L, W = self._chart_title(pdf, "Quem mexeu nas suas ações no mês", sub, 27 + len(contrib) * 7.5)
         m = max(abs(c["return_pct"]) for c in contrib) or 1
-        lab_w, val_w = 22, 48
+        lab_w, val_w = 22, 72
         mid = L + lab_w + (W - lab_w - val_w) / 2
         half = (W - lab_w - val_w) / 2 - 2
+        cols = [("no mês", 0.25), ("ganho/perda", 0.375), ("valor aplicado", 0.375)]
+        pdf.set_font("Helvetica", "", 7.5); pdf.set_text_color(130, 130, 130)
+        pdf.set_x(L + W - val_w)
+        for name, f in cols:
+            pdf.cell(val_w * f, 4, self._safe(name), align="R")
+        pdf.ln(4.5)
         for c in contrib:
             y = pdf.get_y()
             pdf.set_font("Helvetica", "", 9); pdf.set_text_color(40, 40, 40)
@@ -302,8 +310,10 @@ class ReportBO:
             pdf.set_draw_color(180, 180, 180); pdf.line(mid, y, mid, y + 7.5)
             pdf.set_xy(L + W - val_w, y + 0.8); pdf.set_font("Helvetica", "", 8.5)
             pdf.set_font("Helvetica", "B", 9)
-            pdf.cell(val_w * 0.4, 5, self._safe(self._pct(c["return_pct"])), align="R")
+            pdf.cell(val_w * 0.25, 5, self._safe(self._pct(c["return_pct"])), align="R")
             pdf.set_font("Helvetica", "", 8.5); pdf.set_text_color(110, 110, 110)
-            pdf.cell(val_w * 0.6, 5, self._safe(self._brl(c["pnl_brl"])), align="R")
+            pdf.cell(val_w * 0.375, 5, self._safe(self._brl(c["pnl_brl"])), align="R")
+            pdf.set_text_color(40, 40, 40)
+            pdf.cell(val_w * 0.375, 5, self._safe(self._brl(c.get("value_brl") or 0)), align="R")
             pdf.set_y(y + 7.5)
         pdf.ln(4)

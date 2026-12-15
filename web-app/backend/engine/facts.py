@@ -143,7 +143,7 @@ def build_facts(client: dict, files: dict[str, str], with_live: bool = True) -> 
                       "excluded_pending_price_validation": [s["ticker"] for s in stocks if s["price_needs_validation"]],
                       # per stock contribution in R$, for the chart in the client PDF
                       "contributions": sorted(({"ticker": s["ticker"], "pnl_brl": s["month_pnl_brl"],
-                                                "return_pct": s["month_return_pct"]} for s in with_month),
+                                                "return_pct": s["month_return_pct"], "value_brl": s["value_brl"]} for s in with_month),
                                               key=lambda c: c["pnl_brl"], reverse=True)}
 
     # ---- cash: what it failed to earn at CDI over the period
