@@ -29,6 +29,7 @@ async def create_client(
     name: str = Form(...),
     email: str = Form(""),
     advisor_name: str = Form(...),
+    advisor_phone: str = Form(""),
     files: list[UploadFile] = File(...),
 ):
     """Creates clients/<id>/metadata.json and clients/<id>/data/ with the 5 files, the same structure as the others."""
@@ -42,7 +43,7 @@ async def create_client(
         except UnicodeDecodeError:
             raise HTTPException(status_code=422, detail=f"{fname} precisa ser texto UTF-8.")
     try:
-        return _dao.create_client(name.strip(), email.strip(), advisor_name.strip(), matched)
+        return _dao.create_client(name.strip(), email.strip(), advisor_name.strip(), matched, advisor_phone.strip())
     except FileExistsError as e:
         raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:

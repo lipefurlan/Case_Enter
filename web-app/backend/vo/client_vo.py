@@ -6,3 +6,4 @@ class ClientVO(BaseModel):
     name: str
     email: str
     advisor_name: str
+    advisor_phone: str = ""

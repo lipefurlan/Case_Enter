@@ -25,6 +25,7 @@ class ClientDAO:
                     name=data["name"],
                     email=data["email"],
                     advisor_name=data["advisor_name"],
+                    advisor_phone=data.get("advisor_phone", ""),
                 ))
         return clients
 
@@ -39,6 +40,7 @@ class ClientDAO:
             name=data["name"],
             email=data["email"],
             advisor_name=data["advisor_name"],
+                    advisor_phone=data.get("advisor_phone", ""),
         )
 
     def get_client_files(self, client_id: str) -> dict[str, str]:
@@ -88,7 +90,8 @@ class ClientDAO:
                     break
         return matched, [f for f in self.FILE_NAMES if f not in matched]
 
-    def create_client(self, name: str, email: str, advisor_name: str, files: dict[str, bytes]) -> ClientVO:
+    def create_client(self, name: str, email: str, advisor_name: str, files: dict[str, bytes],
+                      advisor_phone: str = "") -> ClientVO:
         client_id = self.slugify(name)
         if not client_id:
             raise ValueError("Nome inválido.")
@@ -97,7 +100,7 @@ class ClientDAO:
             raise FileExistsError(f"Já existe um cliente com o id '{client_id}'.")
         os.makedirs(os.path.join(folder, "data"))
         with open(os.path.join(folder, "metadata.json"), "w", encoding="utf-8") as f:
-            json.dump({"name": name, "email": email, "advisor_name": advisor_name}, f, ensure_ascii=False, indent=2)
+            json.dump({"name": name, "email": email, "advisor_name": advisor_name, "advisor_phone": advisor_phone}, f, ensure_ascii=False, indent=2)
         for fname, data in files.items():
             with open(os.path.join(folder, "data", fname), "wb") as f:
                 f.write(data)

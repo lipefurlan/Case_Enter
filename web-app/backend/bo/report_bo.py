@@ -112,7 +112,7 @@ class ReportBO:
         os.makedirs(OUTPUT_DIR, exist_ok=True)
 
         advisor_name = self._safe(client.advisor_name)
-        client_email = self._safe(client.email)
+        contact = f"Tel. {self._safe(client.advisor_phone)}  |  " if client.advisor_phone else ""
 
         class XPReport(FPDF):
             def header(self):
@@ -137,7 +137,7 @@ class ReportBO:
                 try:
                     self.multi_cell(
                         0, 10,
-                        f"Assessor: {advisor_name}  |  {client_email}  |  XP Investimentos - Confidencial",
+                        f"Assessor: {advisor_name}  |  {contact}XP Investimentos - Confidencial",
                         align="C",
                     )
                 except Exception as e:
