@@ -2,7 +2,7 @@
 
 Enter AI Deployment case: monthly client letters for XP advisors, written with AI.
 
-**Demo video:** [docs/demo.mp4](docs/demo.mp4) (about 2 min). **Short report:** [docs/short-report.md](docs/short-report.md). **Where the logic lives:** [docs/onde-fica-a-logica.md](docs/onde-fica-a-logica.md).
+**Demo video:** [docs/demo.mp4](docs/demo.mp4) (1 min 38 s). **Short report:** [docs/short-report.md](docs/short-report.md). **Where the logic lives:** [docs/onde-fica-a-logica.md](docs/onde-fica-a-logica.md).
 
 ---
 
