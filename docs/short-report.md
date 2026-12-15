@@ -36,7 +36,7 @@ O efeito para o assessor: ele deixa de revisar um texto pronto procurando erro e
 
 ## 3. Limitações honestas
 
-- **As faixas do Moderado são um ponto de partida.** Renda fixa 40–50%, multimercado 15–25%, ações 15–20%, caixa até 5%, limite de 5% por ação e de 20% por posição: defini esses números para o MVP. Não vêm da área de research da XP e precisam ser calibrados com assessores.
+- **As faixas do Moderado são um ponto de partida.** Renda fixa 40–50%, multimercado 15–25%, ações 15–20%, caixa até 5%, limite de 5% por ação e de 20% por posição: defini esses números para esta prova de conceito. Não vêm da área de research da XP e precisam ser calibrados com assessores.
 - **Preços precisam de fonte validada.** Hoje a regra só separa variações acima de 50% no mês.
 - **Cotas de fundos desatualizadas.** Sem cota recente, a carta não informa o retorno dos fundos no mês.
 - **Só o perfil Moderado foi testado.**

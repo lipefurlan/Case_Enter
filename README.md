@@ -1,6 +1,8 @@
 # Case_Enter
 
-Case de AI Deployment da Enter: cartas mensais de assessores XP com IA.
+Enter AI Deployment case: monthly client letters for XP advisors, written with AI.
+
+**Demo video:** [docs/demo.mp4](docs/demo.mp4) (about 2 min). **Short report:** [docs/short-report.md](docs/short-report.md). **Where the logic lives:** [docs/onde-fica-a-logica.md](docs/onde-fica-a-logica.md).
 
 ---
 
@@ -130,7 +132,7 @@ The price CSV shows HAPV3 at +76% in the month, while the market moved about +30
 Only [Docker Desktop](https://www.docker.com/products/docker-desktop/) is needed: no Python or Node on your machine.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/lipefurlan/Case_Enter.git
 cd Case_Enter
 cp web-app/backend/.env.example web-app/backend/.env   # then put your OPENAI_API_KEY in it
 docker compose up --build
@@ -168,7 +170,7 @@ You will also need an **OpenAI API key** (the project uses GPT-4o-mini to genera
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/lipefurlan/Case_Enter.git
 cd Case_Enter
 ```
 
@@ -213,16 +215,16 @@ Open your browser at: **http://localhost:8000**
 
 ## Demo online (Railway)
 
-O repo tem um `Dockerfile` que sobe o FastAPI e o runner do Rivet (Node) juntos. No Railway:
+The repo has a `Dockerfile` that runs FastAPI and the Rivet runner (Node) together. On Railway:
 
-1. **New Project → Deploy from GitHub repo →** `lipefurlan/Case_Enter`. O Railway acha o `Dockerfile` sozinho.
-2. Em **Variables**, crie:
-   - `OPENAI_API_KEY`: a chave (fica só como segredo no servidor, nunca no repo).
-   - `DEMO_PASSWORD`: senha pedida ao abrir a página (qualquer usuário, só a senha conta).
-   - `MAX_GENERATIONS_PER_DAY`: limite de cartas por dia, por exemplo `30`.
-3. Em **Settings → Networking**, clique em **Generate Domain** (ou ligue um domínio próprio).
+1. **New Project → Deploy from GitHub repo →** `lipefurlan/Case_Enter`. Railway finds the `Dockerfile` on its own.
+2. Under **Variables**, create:
+   - `OPENAI_API_KEY`: the key (kept only as a server secret, never in the repo).
+   - `DEMO_PASSWORD`: password asked when the page opens (any user name, only the password counts).
+   - `MAX_GENERATIONS_PER_DAY`: letters allowed per day, for example `30`.
+3. Under **Settings → Networking**, click **Generate Domain** (or attach your own domain).
 
-Sem `DEMO_PASSWORD` e `MAX_GENERATIONS_PER_DAY`, o app roda aberto e sem limite, como no uso local.
+Without `DEMO_PASSWORD` and `MAX_GENERATIONS_PER_DAY`, the app runs open and without a limit, as it does locally.
 
 ---
 
