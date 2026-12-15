@@ -85,9 +85,10 @@ button.primary.busy{background:repeating-linear-gradient(90deg,var(--ink-2) 0 1p
 .steps div.fail{color:var(--flag)} .steps div.fail::before{background:var(--flag)}
 
 /* letter */
-.letter-tabs{display:flex;gap:14px;flex-wrap:wrap;padding:12px 24px 0}
-.letter-tabs button{border:0;padding:0 0 2px;background:none;color:var(--muted);font-size:12px;border-bottom:1px solid transparent}
-.letter-tabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+.letter-tabs{display:flex;gap:22px;flex-wrap:wrap;padding:14px 24px 0;border-bottom:1px solid var(--line)}
+.letter-tabs button{border:0;padding:0 0 9px;background:none;color:var(--muted);font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.letter-tabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);font-weight:500}
+.letter-tabs .tab-n{font-size:11px;color:var(--muted);margin-left:4px;font-weight:400}
 .letter-body{flex:1;padding:20px 24px 28px;overflow-y:auto;max-height:560px}
 .letter-body .waiting{color:var(--muted);font-size:13px;margin:0}
 .letter-body p{margin:0 0 12px;color:var(--ink-2);max-width:72ch;animation:rise .45s cubic-bezier(.2,.7,.2,1) both}
@@ -212,3 +213,23 @@ dialog#new-client::backdrop{background:rgba(0,0,0,.18)}
 .review ul.alerts .mono{color:var(--muted);font-size:11px;margin-right:4px}
 .adj{display:block;font:400 10px var(--f-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .brand img{width:24px;height:24px;display:block;mix-blend-mode:multiply}
+
+/* progress while the plan or the letter is being made */
+.progress{max-width:420px;margin:56px auto 0;font-size:13px}
+.progress-top{display:flex;justify-content:space-between;margin-bottom:8px;color:var(--ink)}
+.progress-pct{font-family:ui-monospace,Menlo,monospace}
+.progress-bar{height:6px;background:var(--hatch);border-radius:3px;overflow:hidden}
+.progress-bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .25s linear}
+.progress-sub{margin-top:8px;color:var(--muted);font-size:12px}
+
+/* approve button at the top of the right column during review */
+.approve-box{padding:18px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--sheet);z-index:2}
+.approve-box .approve-hint{font-size:12.5px;color:var(--muted);margin:6px 0 12px;line-height:1.45}
+.approve-box .btn{width:100%}
+.plan th.n{text-align:right}
+@media (prefers-color-scheme:dark){.brand img{filter:invert(1);mix-blend-mode:screen}}
+
+/* client context above the plan */
+.client-facts{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 10px}
+.client-facts span{border:1px solid var(--line);padding:6px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px;min-width:120px}
+.client-facts b{font-weight:400;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}

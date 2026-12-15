@@ -237,6 +237,30 @@ function resetLetterCell(msg) {
   document.querySelector('.cell.letter .letter-actions')?.remove();
 }
 
+// ---------- progress bar while the plan or the letter is being made
+// The server answers once per client, so the % moves for real when each client finishes;
+// between answers it advances by the usual time of each step and stops at 95% until the answer comes.
+function startProgress(ids, expectedSecs, stages) {
+  const t0 = performance.now();
+  const done = new Set();
+  $('letter-body').innerHTML = `<div class="progress"><div class="progress-top"><span class="progress-step"></span><span class="progress-pct">0%</span></div><div class="progress-bar"><i></i></div><div class="progress-sub"></div></div>`;
+  const paint = () => {
+    const el = (performance.now() - t0) / 1000;
+    const partial = Math.min(0.95, 1 - Math.exp(-el / (expectedSecs * 0.6)));
+    const pct = Math.round(((done.size + partial * (ids.length - done.size)) / ids.length) * 100);
+    const stage = stages.find((st) => partial < st[0]) || stages[stages.length - 1];
+    const box = document.querySelector('.progress');
+    if (!box) return;
+    box.querySelector('.progress-pct').textContent = `${pct}%`;
+    box.querySelector('i').style.width = `${pct}%`;
+    box.querySelector('.progress-step').textContent = stage[1];
+    box.querySelector('.progress-sub').textContent = ids.length > 1 ? `${done.size} de ${ids.length} clientes prontos` : '';
+  };
+  paint();
+  const timer = setInterval(paint, 250);
+  return { done: (id) => { done.add(id); paint(); }, stop: () => clearInterval(timer) };
+}
+
 $('btn-generate').addEventListener('click', async () => {
   const ids = getSelectedIds();
   if (!ids.length) return;
@@ -252,10 +276,13 @@ $('btn-generate').addEventListener('click', async () => {
     btn.textContent = 'Montando o plano…';
     ids.forEach((id) => setClientState(id, 'run', 'Montando plano…'));
     $('letter-meta').textContent = 'Calculando a ficha, pedindo as ordens à LLM e verificando. Uns 15 segundos por cliente.';
-    resetLetterCell('Montando o plano…');
+    resetLetterCell('');
     setSteps('run', 0, 2);
+    const prog = startProgress(ids, 15, [[0.2, 'Lendo a carteira e calculando a ficha'], [0.8, 'IA montando as ordens'], [1, 'Python verificando as ordens']]);
     try {
-      const res = await post('/api/plan', { client_ids: ids });
+      const res = (await Promise.all(ids.map((id) =>
+        post('/api/plan', { client_ids: [id] }).then((r) => { prog.done(id); return r; })))).flat();
+      prog.stop();
       res.forEach((r) => {
         if (r.status === 'success') { plans[r.client_id] = r; setClientState(r.client_id, 'run', 'Plano para revisar'); }
         else { setClientState(r.client_id, 'bad', 'Falhou'); logRun(r); }
@@ -265,6 +292,7 @@ $('btn-generate').addEventListener('click', async () => {
       setSteps('review');
       showReview(ok);
     } catch (err) {
+      prog.stop();
       setSteps('fail');
       notice(`Erro ao montar o plano: ${err.message}`);
       $('letter-meta').textContent = 'O plano falhou.';
@@ -277,16 +305,22 @@ $('btn-generate').addEventListener('click', async () => {
   ids.forEach((id) => {
     approved[id] = [...document.querySelectorAll(`.review[data-id="${CSS.escape(id)}"] input.ap:checked`)].map((c) => +c.value);
   });
+  $('approve-box')?.remove();
   btn.textContent = `Escrevendo ${ids.length > 1 ? `${ids.length} cartas` : 'a carta'}…`;
   ids.forEach((id) => setClientState(id, 'run', 'Escrevendo…'));
   $('letter-meta').textContent = 'A LLM está escrevendo a carta com as ordens aprovadas.';
   setSteps('run', 3, 4);
+  resetLetterCell('');
+  const prog = startProgress(ids, 12, [[0.7, 'IA escrevendo a carta'], [0.9, 'Python conferindo os números'], [1, 'Montando o PDF']]);
   try {
-    const results = await post('/api/generate', { client_ids: ids, approved });
+    const results = (await Promise.all(ids.map((id) =>
+      post('/api/generate', { client_ids: [id], approved: { [id]: approved[id] } }).then((r) => { prog.done(id); return r; })))).flat();
+    prog.stop();
     ids.forEach((id) => delete plans[id]);
     resetLetterCell('');
     onResults(results, Math.round((performance.now() - started) / 1000));
   } catch (err) {
+    prog.stop();
     setSteps('fail');
     ids.forEach((id) => setClientState(id, 'bad', 'Falhou'));
     notice(`Erro ao gerar: ${err.message}`);
@@ -362,6 +396,12 @@ function reviewBlock(r) {
   }).join('');
   return `<section class="review" data-id="${esc(r.client_id)}">
     <h3>${esc(r.client_name)} · plano proposto para revisão</h3>
+    <div class="client-facts">
+      <span><b>Perfil</b>${esc(f.client.risk_profile)}</span>
+      <span><b>Patrimônio</b>${brl(f.totals.patrimony_brl)}</span>
+      <span><b>Investido</b>${brl(f.totals.invested_brl)}</span>
+      <span><b>Caixa</b>${brl(f.totals.cash_brl)}</span>
+    </div>
     <p class="sum">${esc(r.plan_summary || '')}</p>
     <table><thead><tr><th></th><th>Ação</th><th>Ativo</th><th class="n">Valor</th><th>Motivo</th><th>Alerta que disparou</th></tr></thead><tbody>
     ${r.orders.map((o, i) => `<tr><td><input type="checkbox" class="ap" value="${i}" checked aria-label="Aprovar ordem ${i + 1}"/></td>
@@ -386,13 +426,44 @@ function reviewBlock(r) {
   </section>`;
 }
 
+// Approve button at the top of the right column, always in view while the plans are reviewed
+function showApproveBox(list) {
+  $('approve-box')?.remove();
+  const box = document.createElement('div');
+  box.id = 'approve-box';
+  box.className = 'approve-box';
+  const n = list.length;
+  box.innerHTML = `<p class="label">${n > 1 ? `${n} planos para revisar` : 'Plano para revisar'}</p>
+    <p class="approve-hint">Desmarque as ordens que não quiser. ${n > 1 ? 'As abas mostram o plano de cada cliente.' : ''}</p>
+    <button type="button" class="btn primary" id="btn-approve-top">${n > 1 ? `Aprovar todos e escrever ${n} cartas` : 'Aprovar e escrever carta'}</button>`;
+  document.querySelector('.cell.runs .kpis').after(box);
+  $('btn-approve-top').addEventListener('click', () => { if (!$('btn-generate').disabled) $('btn-generate').click(); });
+}
+
 function showReview(list) {
   const el = $('plan');
   el.innerHTML = list.map(reviewBlock).join('');
   el.hidden = false;
+  // one tab per client: every plan stays in the page (approval reads all of them), only one is shown
+  document.querySelector('.cell.letter .letter-tabs')?.remove();
+  if (list.length > 1) {
+    const pick = (id) => {
+      el.querySelectorAll('.review').forEach((b) => { b.hidden = b.dataset.id !== id; });
+      tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id));
+      el.scrollTop = 0;
+    };
+    const tabs = document.createElement('div');
+    tabs.className = 'letter-tabs';
+    tabs.innerHTML = list.map((r) =>
+      `<button type="button" data-id="${esc(r.client_id)}">${esc(r.client_name)} <span class="tab-n">${(r.orders || []).length} ordens</span></button>`).join('');
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(b.dataset.id); });
+    $('steps').after(tabs);
+    pick(list[0].client_id);
+  }
   el.querySelectorAll('input.ap').forEach((c) => c.addEventListener('change', () => {
     c.closest('tr').classList.toggle('off', !c.checked);
   }));
+  showApproveBox(list);
   $('letter-meta').textContent = 'Revise o plano. Desmarque o que não quiser e aprove para escrever a carta.';
   $('letter-body').innerHTML = '<p class="waiting">A carta é escrita depois que você aprovar o plano.</p>';
   syncSelection();
