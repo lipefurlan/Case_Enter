@@ -117,6 +117,7 @@ function setClientState(id, cls, text) {
 // ------------------------------------------------------------------ //
 const brl = (v) => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+const pct1 = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 const factsCache = {};
 let flowStage = -1;
 let flowInputs = null;   // [[label, value], ...] for the 4 inputs
@@ -364,7 +365,7 @@ function allocChart(rows) {
         <rect x="${X(lo)}" y="${y + 6}" width="${Math.max(X(hi) - X(lo), 2)}" height="20" class="band"/>
         <rect x="${x0}" y="${y + 9}" width="${X(a.pct_before) - x0}" height="5" class="before"/>
         <rect x="${x0}" y="${y + 17}" width="${X(a.pct_after) - x0}" height="5" class="after${inBand ? '' : ' out'}"/>
-        <text x="${W}" y="${y + 20}" text-anchor="end" class="v">${pct(a.pct_before)} → ${pct(a.pct_after)}</text>`;
+        <text x="${W}" y="${y + 20}" text-anchor="end" class="v">${pct1(a.pct_before)} → ${pct1(a.pct_after)}</text>`;
     }).join('')}
   </svg>
   <div class="legend"><span><i class="before"></i>hoje</span><span><i class="after"></i>depois das ordens</span><span><i class="band"></i>faixa alvo (Moderado)</span></div>`;

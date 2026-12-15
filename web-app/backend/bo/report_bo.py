@@ -213,7 +213,13 @@ class ReportBO:
                         pdf.add_page()
                     pdf.ln(1); pdf.set_font("Helvetica", "B", 11)
                 try:
-                    pdf.multi_cell(0, 6, safe_line)
+                    # the letter comes in markdown: **bold** becomes real bold, other markers are dropped
+                    md = "**" in safe_line
+                    if md:
+                        safe_line = safe_line.replace("__", "")
+                    else:
+                        safe_line = safe_line.replace("*", "")
+                    pdf.multi_cell(0, 6, safe_line, markdown=md)
                     if is_title:
                         pdf.set_font("Helvetica", "", 11)
                 except Exception as e:
@@ -270,7 +276,7 @@ class ReportBO:
             pdf.set_fill_color(45, 45, 45); pdf.rect(bx, y + 2.2, X(a["pct_before"]) - bx, 2.6, "F")
             pdf.set_fill_color(150, 150, 150); pdf.rect(bx, y + 5.4, X(a["pct_after"]) - bx, 2.6, "F")
             pdf.set_xy(bx + bw + 2, y + 1.5); pdf.set_font("Helvetica", "", 8.5)
-            pdf.cell(val_w - 2, 5, self._safe(f"de {a['pct_before']:.0f}% para {a['pct_after']:.0f}%"), align="R")
+            pdf.cell(val_w - 2, 5, self._safe(f"de {a['pct_before']:.1f}% para {a['pct_after']:.1f}%".replace(".", ",")), align="R")
             pdf.set_y(y + 11)
         pdf.set_font("Helvetica", "", 7.5); pdf.set_text_color(130, 130, 130)
         for t in (0, 20, 40, 60):
