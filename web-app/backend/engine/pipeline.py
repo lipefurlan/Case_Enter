@@ -16,8 +16,10 @@ from engine.fit import fit_orders
 from engine.verify import allocation_after, verify_letter_numbers, verify_orders
 
 ORDERS_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["orders", "summary"],
+    "type": "object", "additionalProperties": False, "required": ["sizing_plan", "orders", "summary"],
     "properties": {
+        # written first, so the model does the per-class arithmetic before it writes the orders
+        "sizing_plan": {"type": "string", "description": "Scratchpad, in English, before the orders. For each class of SIZING TARGETS: the orders you will place in it with their R$, their net sum, and the target it must hit. Then: total buys minus total sells, against the caixa target. Fix the amounts here until every line passes."},
         "summary": {"type": "string", "description": "One sentence in pt-BR with the main idea of this month's plan."},
         "orders": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
@@ -90,22 +92,81 @@ def _summarize_macro(facts: dict, macro_text: str, log: list) -> str:
     return text
 
 
+
+def _r(v: float) -> str:
+    return f"R$ {abs(v):,.0f}".replace(",", ".")
+
+
+def _class_net(facts: dict, orders: list[dict]) -> dict[str, float]:
+    from engine.fit import _cls
+    cls = _cls(facts)
+    net = {c: 0.0 for c in facts["fences"]["class_room"]}
+    for o in orders:
+        c, a = cls.get(o.get("asset")), o.get("amount_brl") or 0
+        if not c or o.get("action") not in ("buy", "sell"):
+            continue
+        d = a if o["action"] == "buy" else -a
+        net[c] += d
+        net["caixa"] -= d
+    return net
+
+
+def sizing_targets(facts: dict) -> str:
+    """The per-class amounts in plain words, at the end of the message where the model reads them last."""
+    room, sug = facts["fences"]["class_room"], facts["fences"]["suggested_class_change_brl"]
+    lines = ["SIZING TARGETS (net change per class that your orders must produce; buys add, sells subtract):"]
+    for c, r in room.items():
+        lo, hi = r["change_to_enter_band_brl"]
+        t = sug.get(c, 0)
+        if c == "caixa":
+            lines.append(f"- caixa: must fall by at least {_r(-hi)} (target {_r(-t)}). So: total buys minus total sells >= {_r(-hi)}.")
+        elif abs(t) < 1000 and lo <= 0 <= hi:
+            lines.append(f"- {c}: already inside its band. No orders needed.")
+        elif t > 0:
+            lines.append(f"- {c}: buy a net total of about {_r(t)} (anything between {_r(max(lo, 0))} and {_r(hi)} passes).")
+        else:
+            lines.append(f"- {c}: reduce by a net total of about {_r(t)} (anything between {_r(-hi)} and {_r(-lo)} passes).")
+    lines.append("Every real you sell becomes cash: buy it back in another class, or caixa goes up. Add up your orders per class before answering.")
+    return "\n".join(lines)
+
+
+def sizing_gaps(facts: dict, orders: list[dict]) -> str:
+    """For the retry: what each class got from the orders against what it needs, with the R$ to add or remove."""
+    room, net = facts["fences"]["class_room"], _class_net(facts, orders)
+    out = []
+    for c, r in room.items():
+        lo, hi = r["change_to_enter_band_brl"]
+        n = net[c]
+        if lo - 1 <= n <= hi + 1:
+            out.append(f"- {c}: your orders give {'+' if n >= 0 else '-'}{_r(n)}. OK, keep it.")
+        elif n < lo:
+            out.append(f"- {c}: your orders give {'+' if n >= 0 else '-'}{_r(n)}; it needs at least {'+' if lo >= 0 else '-'}{_r(lo)}. "
+                       + (f"Buy {_r(lo - n)} more in this class." if c != "caixa" else f"Sell {_r(lo - n)} more or buy less."))
+        else:
+            out.append(f"- {c}: your orders give {'+' if n >= 0 else '-'}{_r(n)}; it can take at most {'+' if hi >= 0 else '-'}{_r(hi)}. "
+                       + (f"Buy {_r(n - hi)} less or sell {_r(n - hi)} more in this class." if c != "caixa" else f"Buy {_r(n - hi)} more in other classes."))
+    return "PER CLASS, WHAT YOUR ORDERS DID:\n" + "\n".join(out)
+
+
 def recommend(facts: dict, macro: str, log: list) -> tuple[dict, list[str]]:
     user = (f"FACTS:\n{_facts_for_llm(facts)}\n\nFENCES:\n{json.dumps(facts['fences'], ensure_ascii=False)}"
-            f"\n\nMACRO:\n{macro}")
+            f"\n\nMACRO:\n{macro}\n\n{sizing_targets(facts)}")
     errors: list[str] = []
     out: dict = {}
     for attempt in (1, 2, 3):
         msg = user if attempt == 1 else (
             user + "\n\nYour previous answer:\n" + json.dumps(out, ensure_ascii=False)
             + "\n\nIt was rejected by the verifier:\n- " + "\n- ".join(errors)
-            + "\nAllocation after those orders: " + json.dumps(allocation_after(facts, out["orders"]), ensure_ascii=False)
-            + "\nFix every point and answer again.")
+            + "\n\n" + sizing_gaps(facts, out["orders"])
+            + "\nKeep the assets and reasons that are fine; change only the amounts (or add one order) to fix each class. Answer again.")
         out, usage = llm.chat_json(llm.prompt("recommend"), msg, ORDERS_SCHEMA, "orders", model=llm.RECOMMEND_MODEL)
         errors = verify_orders(facts, out["orders"])
-        log.append({"step": "recommend", "attempt": attempt, "usage": usage, "errors": errors})
+        log.append({"step": "recommend", "attempt": attempt, "usage": usage, "errors": errors,
+                    "sizing_plan": out.get("sizing_plan", "")})
         if not errors:
+            out.pop("sizing_plan", None)   # the model's arithmetic scratchpad stays in the log, not in the plan
             return out, []
+    out.pop("sizing_plan", None)
     fitted, notes = fit_orders(facts, out["orders"])
     errors2 = verify_orders(facts, fitted)
     log.append({"step": "fit", "attempt": "python", "usage": {"input_tokens": 0, "output_tokens": 0},

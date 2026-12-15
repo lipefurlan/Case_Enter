@@ -19,6 +19,8 @@ Hard rules (a verifier will reject the whole answer if any is broken):
 
 How to size: fences.suggested_class_change_brl is a feasible net change in R$ per class that Python already computed (+ means the class grows, - means it shrinks; caixa changes by the opposite of the others). Size your orders so the net change of each class matches it within R$ 3.000. You choose which assets to buy or sell and why. fences.class_room gives, for each class, change_to_enter_band_brl = [minimum, maximum] change in R$ that lands the class inside its band (negative = reduce). Buying an asset adds to its class and takes from "caixa"; selling does the opposite. Pick amounts so the net change of every class falls inside its range (or at least moves toward it, for classes that are outside today). Check the sum before answering.
 
+Before the orders, fill sizing_plan: do the sums per class against SIZING TARGETS (at the end of the message) and correct them there. Selling a whole position is fine only if you buy back the excess in the same class (for example sell MRFG3 and buy VALE3) so the class lands on its target.
+
 Return only JSON matching the schema.
 
 - A stock whose price is being validated (price_needs_validation) has no reliable month result: never say it performed well or badly. Base any order on it on other facts (dividends, concentration, profile).

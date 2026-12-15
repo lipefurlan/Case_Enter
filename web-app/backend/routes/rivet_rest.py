@@ -45,6 +45,7 @@ async def facts_sheet(request: Request):
         f"MACRO SUMMARY (same for every client this month):\n{macro}\n\n"
         f"FACTS (computed by code, every number is correct):\n{pipeline._facts_for_llm(facts)}\n\n"
         f"FENCES (what may be bought or sold, and the size rules):\n{json.dumps(facts['fences'], ensure_ascii=False)}"
+        f"\n\n{pipeline.sizing_targets(facts)}"
     )
 
 

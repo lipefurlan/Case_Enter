@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@400;500&display=swap" />
-  <link rel="stylesheet" href="/static/styles.css?v=18" />
+  <link rel="stylesheet" href="/static/styles.css?v=19" />
 </head>
 <body>
   <div class="wrap">
@@ -38,7 +38,7 @@
         </div>
         <label>Nome <input name="name" required placeholder="Maria Souza" /></label>
         <label>E-mail <input name="email" type="email" placeholder="maria@email.com" /></label>
-        <label>Assessor <input name="advisor_name" required placeholder="Antonio Bicudo" /></label>
+        <label>Assessor <input name="advisor_name" required value="Antonio Bicudo" readonly title="Fixo nesta prova de conceito" /></label>
         <label>Telefone do assessor <input name="advisor_phone" type="tel" placeholder="(11) 99999-9999" /></label>
         <div class="drop" id="drop" tabindex="0">
           <p><b>Arraste os arquivos aqui</b> ou clique para escolher</p>
@@ -60,6 +60,9 @@
           <h2 id="h-clients">Clientes</h2>
           <p class="label"><span id="sel-count">0</span> de <span id="all-count">0</span> selecionados</p>
         </div>
+        <div class="cell-foot cell-top">
+          <button id="btn-generate" class="primary" disabled>Gerar cartas</button>
+        </div>
         <div class="filters">
           <button type="button" id="btn-all">Selecionar todos</button>
           <button type="button" id="btn-new">+ Novo cliente</button>
@@ -67,9 +70,6 @@
         </div>
         <div class="client-list" id="client-list">
           <p class="empty-state">Carregando clientes…</p>
-        </div>
-        <div class="cell-foot">
-          <button id="btn-generate" class="primary" disabled>Gerar cartas</button>
         </div>
       </section>
 
@@ -113,6 +113,6 @@
     <p class="note">As cartas são escritas pela LLM a partir dos dados da carteira, do perfil de risco e da análise macro de cada cliente. Sempre revise antes de enviar.</p>
   </div>
 
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
 </body>
 </html>

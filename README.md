@@ -362,6 +362,19 @@ To run it from the command line (backend running on port 8000): `node web-app/ri
 
 ---
 
+## Next steps
+
+What I would build with more time, in order of impact:
+
+1. **Client page with login.** The client opens their own page with the month's KPIs, the allocation against the profile and the letter, instead of only a PDF. The advisor keeps approving before anything is published.
+2. **Delivery after approval.** Once the advisor approves, the letter goes out by WhatsApp or e-mail with the PDF, and the run log records what was sent and when.
+3. **Live market data.** Prices, fund quotes, CDI, Selic and the dollar come from market feeds on the letter date instead of the CSVs and the fixed snapshot. A consistency check flags moves like HAPV3's +76% before they reach the numbers.
+4. **Stricter check of the text.** The verifier already rejects numbers that are not in the facts. The next layer checks claims too, for example a stock under price validation described as performing well or badly, or a reason that contradicts an alert.
+5. **Evals over many clients.** A set of synthetic portfolios (conservative, moderate, aggressive, with lots of cash, concentrated, with matured bonds) run on every prompt change, measuring first-try pass rate, Python adjustments, cost and letter quality.
+6. **Bands calibrated with advisors.** The Moderado bands are a starting point. Every order the advisor removes or edits on the review screen becomes a signal to tune the bands, the stock cap and the rules per profile.
+7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
+8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
+
 ## Troubleshooting
 
 **`OPENAI_API_KEY` not found**
