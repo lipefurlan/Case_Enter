@@ -67,7 +67,7 @@ Three of the four blocks (FACTS, FENCES, SIZING TARGETS) are computed in Python.
      | `stale_fund_quotes` | Fund quotes older than 60 days (their month return is not cited) |
      | `no_dividend:<ticker>` | Stock without regular dividends (Moderado asks for consolidated dividend payers) |
      | `price_check:<ticker>` | Month move above 50%: price to validate (see below) |
-     | `ticker_change:<ticker>` | Ticker renamed (ARZZ3 → AZZA3) |
+     | `ticker_change:<ticker>` | Ticker renamed: the statement still shows ARZZ3, which now trades as AZZA3 after the Arezzo&Co + Grupo Soma merger. Renames come from a fixed list in `data/market_snapshot.json` (`rules.ticker_changes`), kept by hand |
 
 2. **FENCES**: what the LLM is allowed to do.
    - `buy_universe`: Tesouro Selic and CDB pós-fixado (no cap, limited only by cash) plus the stocks with regular dividends, each with `max_buy_brl` = 5% of patrimony minus what the client already holds of it.
