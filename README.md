@@ -328,7 +328,7 @@ The client will appear automatically in the interface on next load.
 ```
 Case_Enter/
 ├── XP Advisor Letter.rivet-project # AI graph (open in Rivet desktop)
-├── docs/                           # short report, demo video, guides
+├── docs/                           # short report, demo video, guides, next-steps roadmap
 ├── web-app/
 │   ├── backend/                    # Python API (FastAPI)
 │   │   ├── main.py                 # Entry point
@@ -396,7 +396,7 @@ To run it from the command line (backend running on port 8000): `node web-app/ri
 
 ## Next steps
 
-What I would build with more time, in order of impact:
+What I would build with more time, in order of impact. The phased roadmap, with dependencies and details, is in [docs/next-steps/](docs/next-steps/README.md).
 
 1. **Client page with login.** The client opens their own page with the month's KPIs, the allocation against the profile and the letter, instead of only a PDF. The advisor keeps approving before anything is published.
 2. **Delivery after approval.** Once the advisor approves, the letter goes out by WhatsApp or e-mail with the PDF, and the run log records what was sent and when.
@@ -404,7 +404,7 @@ What I would build with more time, in order of impact:
 4. **Stricter check of the text.** The verifier already rejects numbers that are not in the facts. The next layer checks claims too, for example a stock under price validation described as performing well or badly, or a reason that contradicts an alert.
 5. **Evals over many clients.** A set of synthetic portfolios (conservative, moderate, aggressive, with lots of cash, concentrated, with matured bonds) run on every prompt change, measuring first-try pass rate, Python adjustments, cost and letter quality.
 6. **Bands calibrated with advisors.** The Moderado bands are a starting point. Every order the advisor removes or edits on the review screen becomes a signal to tune the bands, the stock cap and the rules per profile.
-7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international). Where each change goes, in the code and in the Rivet graph: [docs/perfis-de-investidor.md](docs/perfis-de-investidor.md).
+7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
 8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
 
 ---
