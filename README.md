@@ -2,7 +2,11 @@
 
 Enter AI Deployment case: monthly client letters for XP advisors, written with AI.
 
-**Demo video:** [docs/demo.mp4](docs/demo.mp4) (1 min 38 s). **Short report:** [docs/short-report.md](docs/short-report.md). **Where the logic lives:** [docs/onde-fica-a-logica.md](docs/onde-fica-a-logica.md).
+[![Demo video, 1 min 38 s](docs/media/demo-preview.gif)](https://github.com/lipefurlan/Case_Enter/raw/main/docs/demo.mp4)
+
+<sub>Silent preview of the demo. Click it to play the full video with narration (1 min 38 s, in Portuguese).</sub>
+
+**Short report:** [docs/short-report.md](docs/short-report.md). **Where the logic lives:** [docs/onde-fica-a-logica.md](docs/onde-fica-a-logica.md).
 
 ---
 
@@ -135,6 +139,47 @@ The price CSV shows HAPV3 at +76% in the month, while the market moved about +30
 
 ---
 
+## How to use
+
+The flow has two steps: the advisor approves the plan before any letter is written.
+
+1. Open **http://localhost:8000**
+2. Select one or more clients using the checkboxes
+3. Click **"Propor plano"**: facts, LLM orders and verifier (~15 s per client)
+4. Review screen, per client:
+   - orders table (buy / sell / review, amount, reason) with the alert that triggered each order;
+   - a checkbox per order: uncheck to drop it;
+   - allocation chart, before and after the orders, with the target band;
+   - **"O que a IA recebeu"** (collapsible): the alerts and limits the LLM saw.
+5. Click **"Aprovar e escrever carta"**: the letter is written from the kept orders (dropped orders are re-checked by the verifier)
+6. Read the letter, then **"Baixar PDF"**
+
+The macro summary is generated once per month (cached in `web-app/output/macro_summary_cache.json`) and reused for every client.
+
+Via API: `POST /api/plan` with `{"client_ids": [...]}`, then `POST /api/generate` with the same `client_ids` and, optionally, `"approved": {"<client_id>": [0, 2]}` (indexes of the orders to keep; omit to keep all).
+
+### What the client receives
+
+Only the **PDF**, at most 2 pages, with two small charts: **"Onde sua carteira está e o alvo do seu perfil"** (allocation vs. Moderado bands) and **"Quem mexeu nas suas ações no mês"** (each stock's R$ contribution). An interactive client page is a next step, not part of this delivery.
+
+**Esconder processo** (top right) is on by default: the advisor sees only clients, plan, letter and runs. Turn it off to see the pipeline: each of the 4 inputs (Carteira, Perfil de risco, Análise macro, Dividendos e preços) shows the data actually loaded for the selected client, the steps light up as the run advances, and under the plan you see each verifier decision (rejected → retried → approved), tokens and cost. Useful for demos and debugging; not needed in daily use.
+
+---
+
+## Viewing the AI graph
+
+> The Rivet graph runs the same flow as the web app: HTTP Call nodes fetch the facts (`/api/rivet/facts`) and check orders and letter (`/api/rivet/check`), Chat nodes write the recommendation and the letter with the prompts in `engine/prompts`. The web app runs this flow in Python (`engine/pipeline.py`).
+
+To open and edit the AI pipeline visually:
+
+1. Download **Rivet** at https://rivet.ironcladapp.com
+2. Open the file `XP Advisor Letter.rivet-project`
+3. Select the graph **`advisor_letter`** in the side panel
+
+To run it from the command line (backend running on port 8000): `node web-app/rivet-runner/run_advisor_letter.js albert-da-silva`
+
+---
+
 ## Deliverables
 
 | File | Description |
@@ -248,33 +293,6 @@ Without `DEMO_PASSWORD` and `MAX_GENERATIONS_PER_DAY`, the app runs open and wit
 
 ---
 
-## How to use
-
-The flow has two steps: the advisor approves the plan before any letter is written.
-
-1. Open **http://localhost:8000**
-2. Select one or more clients using the checkboxes
-3. Click **"Propor plano"**: facts, LLM orders and verifier (~15 s per client)
-4. Review screen, per client:
-   - orders table (buy / sell / review, amount, reason) with the alert that triggered each order;
-   - a checkbox per order: uncheck to drop it;
-   - allocation chart, before and after the orders, with the target band;
-   - **"O que a IA recebeu"** (collapsible): the alerts and limits the LLM saw.
-5. Click **"Aprovar e escrever carta"**: the letter is written from the kept orders (dropped orders are re-checked by the verifier)
-6. Read the letter, then **"Baixar PDF"**
-
-The macro summary is generated once per month (cached in `web-app/output/macro_summary_cache.json`) and reused for every client.
-
-Via API: `POST /api/plan` with `{"client_ids": [...]}`, then `POST /api/generate` with the same `client_ids` and, optionally, `"approved": {"<client_id>": [0, 2]}` (indexes of the orders to keep; omit to keep all).
-
-### What the client receives
-
-Only the **PDF**, at most 2 pages, with two small charts: **"Onde sua carteira está e o alvo do seu perfil"** (allocation vs. Moderado bands) and **"Quem mexeu nas suas ações no mês"** (each stock's R$ contribution). An interactive client page is a next step, not part of this delivery.
-
-**Esconder processo** (top right) is on by default: the advisor sees only clients, plan, letter and runs. Turn it off to see the pipeline: each of the 4 inputs (Carteira, Perfil de risco, Análise macro, Dividendos e preços) shows the data actually loaded for the selected client, the steps light up as the run advances, and under the plan you see each verifier decision (rejected → retried → approved), tokens and cost. Useful for demos and debugging; not needed in daily use.
-
----
-
 ## API Documentation (Swagger)
 
 Access **http://localhost:8000/docs** to view and test all endpoints interactively.
@@ -378,19 +396,19 @@ Web Interface
 
 ---
 
-## Viewing the AI graph
+## Troubleshooting
 
-> The Rivet graph runs the same flow as the web app: HTTP Call nodes fetch the facts (`/api/rivet/facts`) and check orders and letter (`/api/rivet/check`), Chat nodes write the recommendation and the letter with the prompts in `engine/prompts`. The web app runs this flow in Python (`engine/pipeline.py`).
+**`OPENAI_API_KEY` not found**
+> Check that `web-app/backend/.env` exists and has the key (with Docker, restart with `docker compose up --build`).
 
-To open and edit the AI pipeline visually:
+**Port 8000 already in use**
+> Change the port: `python -m uvicorn main:app --port 8001`
 
-1. Download **Rivet** at https://rivet.ironcladapp.com
-2. Open the file `XP Advisor Letter.rivet-project`
-3. Select the graph **`advisor_letter`** in the side panel
+**`node` not found**
+> Verify Node.js is installed and in PATH: `node --version`
 
-To run it from the command line (backend running on port 8000): `node web-app/rivet-runner/run_advisor_letter.js albert-da-silva`
-
----
+**Rivet run returned an empty letter**
+> In Rivet, check that the final Chat node (letter) has **"Use as graph partial output"** enabled in settings (⚙️), and that the backend is running on port 8000.
 
 ---
 
@@ -406,19 +424,3 @@ What I would build with more time, in order of impact. The phased roadmap, with 
 6. **Bands calibrated with advisors.** The Moderado bands are a starting point. Every order the advisor removes or edits on the review screen becomes a signal to tune the bands, the stock cap and the rules per profile.
 7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
 8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
-
----
-
-## Troubleshooting
-
-**`OPENAI_API_KEY` not found**
-> Check that `web-app/backend/.env` exists and has the key (with Docker, restart with `docker compose up --build`).
-
-**Port 8000 already in use**
-> Change the port: `python -m uvicorn main:app --port 8001`
-
-**`node` not found**
-> Verify Node.js is installed and in PATH: `node --version`
-
-**Rivet run returned an empty letter**
-> In Rivet, check that the final Chat node (letter) has **"Use as graph partial output"** enabled in settings (⚙️), and that the backend is running on port 8000.
