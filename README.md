@@ -139,44 +139,18 @@ The price CSV shows HAPV3 at +76% in the month, while the market moved about +30
 
 ---
 
-## How to use
+## Next steps
 
-The flow has two steps: the advisor approves the plan before any letter is written.
+What I would build with more time, in order of impact. The phased roadmap, with dependencies and details, is in [docs/next-steps/](docs/next-steps/README.md).
 
-1. Open **http://localhost:8000**
-2. Select one or more clients using the checkboxes
-3. Click **"Propor plano"**: facts, LLM orders and verifier (~15 s per client)
-4. Review screen, per client:
-   - orders table (buy / sell / review, amount, reason) with the alert that triggered each order;
-   - a checkbox per order: uncheck to drop it;
-   - allocation chart, before and after the orders, with the target band;
-   - **"O que a IA recebeu"** (collapsible): the alerts and limits the LLM saw.
-5. Click **"Aprovar e escrever carta"**: the letter is written from the kept orders (dropped orders are re-checked by the verifier)
-6. Read the letter, then **"Baixar PDF"**
-
-The macro summary is generated once per month (cached in `web-app/output/macro_summary_cache.json`) and reused for every client.
-
-Via API: `POST /api/plan` with `{"client_ids": [...]}`, then `POST /api/generate` with the same `client_ids` and, optionally, `"approved": {"<client_id>": [0, 2]}` (indexes of the orders to keep; omit to keep all).
-
-### What the client receives
-
-Only the **PDF**, at most 2 pages, with two small charts: **"Onde sua carteira está e o alvo do seu perfil"** (allocation vs. Moderado bands) and **"Quem mexeu nas suas ações no mês"** (each stock's R$ contribution). An interactive client page is a next step, not part of this delivery.
-
-**Esconder processo** (top right) is on by default: the advisor sees only clients, plan, letter and runs. Turn it off to see the pipeline: each of the 4 inputs (Carteira, Perfil de risco, Análise macro, Dividendos e preços) shows the data actually loaded for the selected client, the steps light up as the run advances, and under the plan you see each verifier decision (rejected → retried → approved), tokens and cost. Useful for demos and debugging; not needed in daily use.
-
----
-
-## Viewing the AI graph
-
-> The Rivet graph runs the same flow as the web app: HTTP Call nodes fetch the facts (`/api/rivet/facts`) and check orders and letter (`/api/rivet/check`), Chat nodes write the recommendation and the letter with the prompts in `engine/prompts`. The web app runs this flow in Python (`engine/pipeline.py`).
-
-To open and edit the AI pipeline visually:
-
-1. Download **Rivet** at https://rivet.ironcladapp.com
-2. Open the file `XP Advisor Letter.rivet-project`
-3. Select the graph **`advisor_letter`** in the side panel
-
-To run it from the command line (backend running on port 8000): `node web-app/rivet-runner/run_advisor_letter.js albert-da-silva`
+1. **Client page with login.** The client opens their own page with the month's KPIs, the allocation against the profile and the letter, instead of only a PDF. The advisor keeps approving before anything is published.
+2. **Delivery after approval.** Once the advisor approves, the letter goes out by WhatsApp or e-mail with the PDF, and the run log records what was sent and when.
+3. **Live market data.** Prices, fund quotes, CDI, Selic and the dollar come from market feeds on the letter date instead of the CSVs and the fixed snapshot. A consistency check flags moves like HAPV3's +76% before they reach the numbers.
+4. **Stricter check of the text.** The verifier already rejects numbers that are not in the facts. The next layer checks claims too, for example a stock under price validation described as performing well or badly, or a reason that contradicts an alert.
+5. **Evals over many clients.** A set of synthetic portfolios (conservative, moderate, aggressive, with lots of cash, concentrated, with matured bonds) run on every prompt change, measuring first-try pass rate, Python adjustments, cost and letter quality.
+6. **Bands calibrated with advisors.** The Moderado bands are a starting point. Every order the advisor removes or edits on the review screen becomes a signal to tune the bands, the stock cap and the rules per profile.
+7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
+8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
 
 ---
 
@@ -275,6 +249,47 @@ python -m uvicorn main:app --reload --port 8000
 ```
 
 Open your browser at: **http://localhost:8000**
+
+---
+
+## How to use
+
+The flow has two steps: the advisor approves the plan before any letter is written.
+
+1. Open **http://localhost:8000**
+2. Select one or more clients using the checkboxes
+3. Click **"Propor plano"**: facts, LLM orders and verifier (~15 s per client)
+4. Review screen, per client:
+   - orders table (buy / sell / review, amount, reason) with the alert that triggered each order;
+   - a checkbox per order: uncheck to drop it;
+   - allocation chart, before and after the orders, with the target band;
+   - **"O que a IA recebeu"** (collapsible): the alerts and limits the LLM saw.
+5. Click **"Aprovar e escrever carta"**: the letter is written from the kept orders (dropped orders are re-checked by the verifier)
+6. Read the letter, then **"Baixar PDF"**
+
+The macro summary is generated once per month (cached in `web-app/output/macro_summary_cache.json`) and reused for every client.
+
+Via API: `POST /api/plan` with `{"client_ids": [...]}`, then `POST /api/generate` with the same `client_ids` and, optionally, `"approved": {"<client_id>": [0, 2]}` (indexes of the orders to keep; omit to keep all).
+
+### What the client receives
+
+Only the **PDF**, at most 2 pages, with two small charts: **"Onde sua carteira está e o alvo do seu perfil"** (allocation vs. Moderado bands) and **"Quem mexeu nas suas ações no mês"** (each stock's R$ contribution). An interactive client page is a next step, not part of this delivery.
+
+**Esconder processo** (top right) is on by default: the advisor sees only clients, plan, letter and runs. Turn it off to see the pipeline: each of the 4 inputs (Carteira, Perfil de risco, Análise macro, Dividendos e preços) shows the data actually loaded for the selected client, the steps light up as the run advances, and under the plan you see each verifier decision (rejected → retried → approved), tokens and cost. Useful for demos and debugging; not needed in daily use.
+
+---
+
+## Viewing the AI graph
+
+> The Rivet graph runs the same flow as the web app: HTTP Call nodes fetch the facts (`/api/rivet/facts`) and check orders and letter (`/api/rivet/check`), Chat nodes write the recommendation and the letter with the prompts in `engine/prompts`. The web app runs this flow in Python (`engine/pipeline.py`).
+
+To open and edit the AI pipeline visually:
+
+1. Download **Rivet** at https://rivet.ironcladapp.com
+2. Open the file `XP Advisor Letter.rivet-project`
+3. Select the graph **`advisor_letter`** in the side panel
+
+To run it from the command line (backend running on port 8000): `node web-app/rivet-runner/run_advisor_letter.js albert-da-silva`
 
 ---
 
@@ -409,18 +424,3 @@ Web Interface
 
 **Rivet run returned an empty letter**
 > In Rivet, check that the final Chat node (letter) has **"Use as graph partial output"** enabled in settings (⚙️), and that the backend is running on port 8000.
-
----
-
-## Next steps
-
-What I would build with more time, in order of impact. The phased roadmap, with dependencies and details, is in [docs/next-steps/](docs/next-steps/README.md).
-
-1. **Client page with login.** The client opens their own page with the month's KPIs, the allocation against the profile and the letter, instead of only a PDF. The advisor keeps approving before anything is published.
-2. **Delivery after approval.** Once the advisor approves, the letter goes out by WhatsApp or e-mail with the PDF, and the run log records what was sent and when.
-3. **Live market data.** Prices, fund quotes, CDI, Selic and the dollar come from market feeds on the letter date instead of the CSVs and the fixed snapshot. A consistency check flags moves like HAPV3's +76% before they reach the numbers.
-4. **Stricter check of the text.** The verifier already rejects numbers that are not in the facts. The next layer checks claims too, for example a stock under price validation described as performing well or badly, or a reason that contradicts an alert.
-5. **Evals over many clients.** A set of synthetic portfolios (conservative, moderate, aggressive, with lots of cash, concentrated, with matured bonds) run on every prompt change, measuring first-try pass rate, Python adjustments, cost and letter quality.
-6. **Bands calibrated with advisors.** The Moderado bands are a starting point. Every order the advisor removes or edits on the review screen becomes a signal to tune the bands, the stock cap and the rules per profile.
-7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
-8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
