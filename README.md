@@ -6,7 +6,6 @@ Enter AI Deployment case: monthly client letters for XP advisors, written with A
 
 ---
 
-
 Monthly client letters for XP advisors. Python computes the facts and the limits of each portfolio, the LLM decides the recommendations inside those limits, a verifier checks every order and every number, and the LLM writes the letter from the approved orders (GPT-4o-mini).
 
 ### How the recommendation works
@@ -14,23 +13,23 @@ Monthly client letters for XP advisors. Python computes the facts and the limits
 | Step | Who | What |
 |---|---|---|
 | 1. Facts and fences | Python (`engine/facts.py`) | Parses the statement (no hardcoded tickers), computes allocation vs. the Moderado targets, the month return of the stocks, idle cash vs. CDI, alerts (concentration, matured CDB, stale fund quotes, stocks without dividends, ticker changes, prices to validate) and the **fences**: what can be bought, up to how much, what can be sold, how much each class can move. |
-| 2. Macro summary | LLM (`prompts/macro.md`) | 3 sentences from the XP macro report. Numbers not found in the facts are rejected and removed. |
-| 3. Recommendation | LLM, JSON schema (`prompts/recommend.md`) | Up to 6 orders: buy / sell / review, amount in R$, reason, evidence (alert id or fact). |
-| 4. Verifier | Python (`engine/verify.py`) | Rejects buys outside the universe or above the cap, sells above the position, buys above cash + sells, classes ending outside their band, orders without evidence. On rejection the LLM gets the exact errors and tries again (up to 3 times); if it still fails, the letter goes out with a visible warning for the advisor. |
-| 5. Letter | LLM (`prompts/letter.md`) | PT-BR, 4 sections, ≤ 550 words, only numbers present in the facts or in the approved orders (checked again, 1 retry). |
-| 6. PDF | fpdf2 | Saved in `web-app/output`. |
+| 2. Macro summary | LLM (`prompts/macro.md`) | 5 sentences from the XP macro report (rates, inflation, activity, exchange rate, what it means for a moderate investor), written once per month and reused for every client. Numbers not found in the facts are rejected and removed. |
+| 3. Recommendation | LLM, JSON schema (`prompts/recommend.md`) | Up to 6 orders: buy / sell / review, amount in R$, reason, evidence (alert id or fact). The message ends with the R$ each class must move, and the model writes its per-class sums (`sizing_plan`) before the orders. |
+| 4. Verifier | Python (`engine/verify.py`) | Rejects buys outside the universe or above the cap, sells above the position, buys above cash + sells, classes ending outside their band, orders without evidence. On rejection the LLM gets the exact errors and, per class, how many R$ are missing, and tries again (up to 3 times). If it still fails, Python resizes the amounts (see below); anything still wrong is shown as a warning for the advisor. |
+| 5. Letter | LLM (`prompts/letter.md`) | PT-BR, 4 sections (the scenario first), 480–580 words, only numbers present in the facts or in the approved orders (checked again, 1 retry). |
+| 6. PDF | fpdf2 | Saved in `web-app/output`, with the two charts inside the letter body. |
 
-Market data for the base date (07/05/2025: CDI of the period, Selic, PTAX, IPCA) lives in `web-app/backend/data/market_snapshot.json`, with sources. Each letter costs about US$ 0.005–0.008 with gpt-4o-mini: ~15–25 s for the plan and ~10–15 s for the letter (measured 14/12/2026).
+Market data for the base date (07/05/2025: CDI of the period, Selic, PTAX, IPCA) lives in `web-app/backend/data/market_snapshot.json`, with sources. Each client costs under US$ 0.01 with gpt-4o-mini: ~10–15 s for the plan and ~10–15 s for the letter (measured 15/12/2026). In 6 test runs (3 per client) the plan passed the verifier on the first try every time.
 
 If the LLM still misses the class bands after 3 tries, Python keeps the assets and reasons it chose and only resizes the amounts to land on `suggested_class_change_brl` (`engine/fit.py`); adjusted orders are marked "ajustado" on the review screen.
 
-API endpoints added: `GET /api/facts/{client_id}` (the facts sheet), `POST /api/plan` (steps 1–4, for the advisor to review), `POST /api/generate` (steps 5–6 from the approved orders) and `POST /api/verify` (checks a list of orders and, optionally, a letter). The Rivet graph can call them with HTTP Call nodes.
+API endpoints: `GET /api/facts/{client_id}` (the facts sheet), `POST /api/plan` (steps 1–4, for the advisor to review), `POST /api/generate` (steps 5–6 from the approved orders) and `POST /api/verify` (checks a list of orders and, optionally, a letter). The Rivet graph can call them with HTTP Call nodes.
 
 Steps 1–4 run on **"Propor plano"**; steps 5–6 only after the advisor approves the orders (see [How to use](#how-to-use)).
 
 ### What the AI receives
 
-The recommendation call (`pipeline.recommend`) gets one user message with three blocks, all built by `engine/facts.py`. The LLM never does arithmetic: every number is already in the sheet.
+The recommendation call (`pipeline.recommend`) gets one user message with four blocks, all built by `engine/facts.py`. The LLM never does arithmetic: every number is already in the sheet.
 
 1. **FACTS**: the facts sheet as JSON, without the fences and the data sources.
    - `client` and `dates` (name, advisor, risk profile, period 07/04 to 07/05/2025).
@@ -57,7 +56,9 @@ The recommendation call (`pipeline.recommend`) gets one user message with three 
    - `cash_available_brl`: buys cannot exceed cash plus the sells in the same plan.
    - `class_room`: for each class, the R$ change (`[min, max]`, negative = reduce) that lands it inside its band.
    - `rules`: the same limits in plain text.
-3. **MACRO**: the 3-sentence summary of the XP macro report.
+   - `suggested_class_change_brl`: a feasible net R$ change per class that Python computed.
+3. **MACRO**: the 5-sentence summary of the XP macro report.
+4. **SIZING TARGETS**: the same per-class amounts in plain words (for example "renda_fixa: buy a net total of about R$ 56.466"), at the end of the message.
 
 Trimmed example (Albert da Silva, from `GET /api/facts/albert-da-silva`):
 
@@ -120,8 +121,8 @@ The price CSV shows HAPV3 at +76% in the month, while the market moved about +30
 | File | Description |
 |---|---|
 | `docs/short-report.md` | Short report: risks, how the solution works, limitations and next steps |
-| `relatorio_albert-da-silva.pdf` | Sample letter for Albert da Silva (generated 14/12/2026) |
-| `relatorio_felipe-furlan.pdf` | Sample letter for Felipe Furlan (generated 14/12/2026) |
+| `relatorio_albert-da-silva.pdf` | Sample letter for Albert da Silva (generated 15/12/2026) |
+| `relatorio_felipe-furlan.pdf` | Sample letter for Felipe Furlan (generated 15/12/2026) |
 
 > **Note on sample clients:** Albert and Felipe share the same portfolio structure and risk profile — Felipe was created to validate multi-client support. The difference is that Felipe's total assets and invested amounts are doubled, simulating a higher-volume client.
 
@@ -138,7 +139,7 @@ cp web-app/backend/.env.example web-app/backend/.env   # then put your OPENAI_AP
 docker compose up --build
 ```
 
-Open **http://localhost:8000**, pick the clients, click **Propor plano**, review the orders and click **Aprovar e escrever carta**. The `.env` file stays on your machine and is never committed.
+Open **http://localhost:8000**, pick the clients, click **Propor plano**, review the orders (one tab per client) and click **Aprovar e escrever carta** (or **Aprovar todos** for several clients). The `.env` file stays on your machine and is never committed.
 
 To stop: `docker compose down`.
 
@@ -262,9 +263,13 @@ Access **http://localhost:8000/docs** to view and test all endpoints interactive
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/clients` | List all available clients |
+| `POST` | `/api/clients` | Create a client from the uploaded files |
+| `GET` | `/api/facts/{client_id}` | Facts sheet, alerts and fences (Python) |
 | `POST` | `/api/plan` | Propose the plan (facts, orders, verifier) for selected clients |
 | `POST` | `/api/generate` | Write letters and PDFs; optional `approved` per client |
+| `POST` | `/api/verify` | Check a list of orders and, optionally, a letter |
 | `GET` | `/api/download/{filename}` | Download the generated PDF |
+| `POST` | `/api/rivet/facts`, `/api/rivet/check` | Used by the Rivet graph's HTTP Call nodes |
 
 ---
 
@@ -304,6 +309,7 @@ The client will appear automatically in the interface on next load.
 ```
 Case_Enter/
 ├── XP Advisor Letter.rivet-project # AI graph (open in Rivet desktop)
+├── docs/                           # short report, demo video, guides
 ├── web-app/
 │   ├── backend/                    # Python API (FastAPI)
 │   │   ├── main.py                 # Entry point
@@ -311,11 +317,13 @@ Case_Enter/
 │   │   │   ├── portfolio_parser.py # statement text -> positions
 │   │   │   ├── facts.py            # facts, alerts and fences
 │   │   │   ├── verify.py           # order and number checks
+│   │   │   ├── fit.py              # last-resort resize of order amounts
 │   │   │   ├── pipeline.py         # facts -> macro -> recommend -> verify -> letter
 │   │   │   └── prompts/            # recommend.md, macro.md, letter.md
 │   │   ├── data/market_snapshot.json  # CDI, Selic, PTAX, IPCA for the base date
 │   │   ├── routes/
-│   │   │   └── report_rest.py      # REST endpoints
+│   │   │   ├── report_rest.py      # REST endpoints
+│   │   │   └── rivet_rest.py       # endpoints for the Rivet graph
 │   │   ├── bo/
 │   │   │   └── report_bo.py        # Business logic + PDF export
 │   │   ├── dao/
@@ -335,15 +343,16 @@ Case_Enter/
 
 ```
 Web Interface
-    └─▶ POST /api/generate
-            └─▶ ReportBO.generate_reports()
-                    ├─▶ ClientDAO.get_client_files()     # reads client files
-                    └─▶ engine.pipeline.run()
-                            ├─▶ facts.build_facts()      # Python: facts + fences
-                            ├─▶ LLM macro summary
-                            ├─▶ LLM recommendation (JSON) ◀─┐
-                            ├─▶ verify.verify_orders() ─────┘ retry with errors
-                            └─▶ LLM letter → verify numbers
+    ├─▶ POST /api/plan                                   # step 1: plan for the advisor to review
+    │       └─▶ engine.pipeline.propose()
+    │               ├─▶ facts.build_facts()              # Python: facts + fences + sizing targets
+    │               ├─▶ LLM macro summary (cached per month)
+    │               ├─▶ LLM recommendation (JSON) ◀─┐
+    │               ├─▶ verify.verify_orders() ─────┘ retry with per-class gaps (up to 3)
+    │               └─▶ fit.fit_orders()                 # only if still rejected
+    └─▶ POST /api/generate  (approved orders)            # step 2: letter
+            └─▶ engine.pipeline.write()
+                    ├─▶ LLM letter → verify numbers (1 retry)
                     └─▶ fpdf2 → saves .pdf
             └─▶ GET /api/download/{filename}
 ```
@@ -364,6 +373,8 @@ To run it from the command line (backend running on port 8000): `node web-app/ri
 
 ---
 
+---
+
 ## Next steps
 
 What I would build with more time, in order of impact:
@@ -377,10 +388,12 @@ What I would build with more time, in order of impact:
 7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
 8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
 
+---
+
 ## Troubleshooting
 
 **`OPENAI_API_KEY` not found**
-> Make sure the variable is set in the same terminal session where you ran `uvicorn`.
+> Check that `web-app/backend/.env` exists and has the key (with Docker, restart with `docker compose up --build`).
 
 **Port 8000 already in use**
 > Change the port: `python -m uvicorn main:app --port 8001`
@@ -388,5 +401,5 @@ What I would build with more time, in order of impact:
 **`node` not found**
 > Verify Node.js is installed and in PATH: `node --version`
 
-**Report returned empty**
-> In Rivet, check that the final Chat node (letter) has **"Use as graph partial output"** enabled in settings (⚙️).
+**Rivet run returned an empty letter**
+> In Rivet, check that the final Chat node (letter) has **"Use as graph partial output"** enabled in settings (⚙️), and that the backend is running on port 8000.
