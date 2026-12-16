@@ -10,14 +10,31 @@ Monthly client letters for XP advisors. Python computes the facts and the limits
 
 ### How the recommendation works
 
-| Step | Who | What |
-|---|---|---|
-| 1. Facts and fences | Python (`engine/facts.py`) | Parses the statement (no hardcoded tickers), computes allocation vs. the Moderado targets, the month return of the stocks, idle cash vs. CDI, alerts (concentration, matured CDB, stale fund quotes, stocks without dividends, ticker changes, prices to validate) and the **fences**: what can be bought, up to how much, what can be sold, how much each class can move. |
-| 2. Macro summary | LLM (`prompts/macro.md`) | 5 sentences from the XP macro report (rates, inflation, activity, exchange rate, what it means for a moderate investor), written once per month and reused for every client. Numbers not found in the facts are rejected and removed. |
-| 3. Recommendation | LLM, JSON schema (`prompts/recommend.md`) | Up to 6 orders: buy / sell / review, amount in R$, reason, evidence (alert id or fact). The message ends with the R$ each class must move, and the model writes its per-class sums (`sizing_plan`) before the orders. |
-| 4. Verifier | Python (`engine/verify.py`) | Rejects buys outside the universe or above the cap, sells above the position, buys above cash + sells, classes ending outside their band, orders without evidence. On rejection the LLM gets the exact errors and, per class, how many R$ are missing, and tries again (up to 3 times). If it still fails, Python resizes the amounts (see below); anything still wrong is shown as a warning for the advisor. |
-| 5. Letter | LLM (`prompts/letter.md`) | PT-BR, 4 sections (the scenario first), 480–580 words, only numbers present in the facts or in the approved orders (checked again, 1 retry). |
-| 6. PDF | fpdf2 | Saved in `web-app/output`, with the two charts inside the letter body. |
+Python (green) sets what is allowed and checks every result; the LLM (blue) only judges and writes; the advisor (orange) approves before any letter exists.
+
+```mermaid
+flowchart TD
+    IN["Client files<br/>statement, risk profile, macro report,<br/>dividends and prices"] --> F["1. Facts and fences<br/>engine/facts.py<br/>allocation vs. profile, alerts,<br/>what can be bought or sold and up to how much,<br/>R$ each class must move"]
+    F --> M["2. Macro summary<br/>prompts/macro.md<br/>5 sentences, once per month"]
+    F --> R
+    M --> R["3. Recommendation<br/>prompts/recommend.md<br/>per-class sums, then up to 6 orders<br/>with reason and evidence"]
+    R --> V{"4. Verifier<br/>engine/verify.py<br/>assets, caps, cash,<br/>class bands"}
+    V -- "rejected: R$ missing per class<br/>(up to 3 tries)" --> R
+    V -- "still rejected" --> FIT["Resize amounts<br/>engine/fit.py"]
+    FIT --> A
+    V -- approved --> A(["Advisor review<br/>one tab per client,<br/>untick orders, approve"])
+    A --> L["5. Letter<br/>prompts/letter.md<br/>PT-BR, 4 sections"]
+    L --> N{"Numbers check<br/>every number must exist<br/>in facts or orders"}
+    N -- "unknown number<br/>(1 retry)" --> L
+    N -- ok --> P["6. PDF<br/>fpdf2, charts in the body"]
+
+    classDef py fill:#e9f7ee,stroke:#2e9e5a,color:#111
+    classDef ai fill:#e8f0fd,stroke:#2f6fd6,color:#111
+    classDef human fill:#fdf3e4,stroke:#d98a1c,color:#111
+    class F,V,FIT,N,P py
+    class M,R,L ai
+    class A human
+```
 
 Market data for the base date (07/05/2025: CDI of the period, Selic, PTAX, IPCA) lives in `web-app/backend/data/market_snapshot.json`, with sources. Each client costs under US$ 0.01 with gpt-4o-mini: ~10–15 s for the plan and ~10–15 s for the letter (measured 15/12/2026). In 6 test runs (3 per client) the plan passed the verifier on the first try every time.
 
