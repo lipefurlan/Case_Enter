@@ -13,7 +13,7 @@ Monthly client letters for XP advisors. Python computes the facts and the limits
 Python (green) sets what is allowed and checks every result; the LLM (blue) only judges and writes; the advisor (orange) approves before any letter exists.
 
 ```mermaid
-flowchart TD
+flowchart LR
     IN["Client files<br/>statement, risk profile, macro report,<br/>dividends and prices"] --> F["1. Facts and fences<br/>engine/facts.py<br/>allocation vs. profile, alerts,<br/>what can be bought or sold and up to how much,<br/>R$ each class must move"]
     F --> M["2. Macro summary<br/>prompts/macro.md<br/>5 sentences, once per month"]
     F --> R
