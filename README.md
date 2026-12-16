@@ -404,7 +404,7 @@ What I would build with more time, in order of impact:
 4. **Stricter check of the text.** The verifier already rejects numbers that are not in the facts. The next layer checks claims too, for example a stock under price validation described as performing well or badly, or a reason that contradicts an alert.
 5. **Evals over many clients.** A set of synthetic portfolios (conservative, moderate, aggressive, with lots of cash, concentrated, with matured bonds) run on every prompt change, measuring first-try pass rate, Python adjustments, cost and letter quality.
 6. **Bands calibrated with advisors.** The Moderado bands are a starting point. Every order the advisor removes or edits on the review screen becomes a signal to tune the bands, the stock cap and the rules per profile.
-7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international).
+7. **More profiles and products.** Conservador and Arrojado with their own bands, and a wider buy universe (funds, LCI/LCA, international). Where each change goes, in the code and in the Rivet graph: [docs/perfis-de-investidor.md](docs/perfis-de-investidor.md).
 8. **Hosted deploy.** Run it outside the laptop (Railway or the client's cloud) with authentication for advisors, secrets in a vault and a queue for many clients a month.
 
 ---
