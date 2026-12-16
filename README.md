@@ -48,6 +48,8 @@ Steps 1–4 run on **"Propor plano"**; steps 5–6 only after the advisor approv
 
 The recommendation call (`pipeline.recommend`) gets one user message with four blocks, all built by `engine/facts.py`. The LLM never does arithmetic: every number is already in the sheet.
 
+Three of the four blocks (FACTS, FENCES, SIZING TARGETS) are computed in Python. Only MACRO is written by the LLM, and Python removes any number in it that is not in the facts.
+
 1. **FACTS**: the facts sheet as JSON, without the fences and the data sources.
    - `client` and `dates` (name, advisor, risk profile, period 07/04 to 07/05/2025).
    - `totals`: patrimony, invested, cash and cash %.
