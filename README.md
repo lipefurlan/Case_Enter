@@ -2,9 +2,9 @@
 
 Enter AI Deployment case: monthly client letters for XP advisors, written with AI.
 
-[![Demo video, 1 min 38 s](docs/media/demo-preview.gif)](https://github.com/lipefurlan/Case_Enter/raw/main/docs/demo.mp4)
+https://github.com/user-attachments/assets/48cd88d5-9568-4cf1-84ec-acc1c8f22bc5
 
-<sub>Silent preview of the demo. Click it to play the full video with narration (1 min 38 s, in Portuguese).</sub>
+<sub>Demo video, 1 min 38 s, in Portuguese with narration. Also in the repo: [docs/demo.mp4](docs/demo.mp4).</sub>
 
 **Short report:** [docs/short-report.md](docs/short-report.md). **Where the logic lives:** [docs/onde-fica-a-logica.md](docs/onde-fica-a-logica.md).
 
